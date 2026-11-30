@@ -142,6 +142,7 @@
   .site-opt:last-child { margin-bottom: 0; }
   .site-opt input { flex: none; accent-color: var(--wine); width: 16px; height: 16px; }
   .site-opt .name { flex: 1; font-size: 13px; color: var(--ink); line-height: 1.4; }
+  .site-opt .note { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
   .site-opt .fee { flex: none; font-size: 12.5px; font-weight: 700; color: var(--morandi); font-variant-numeric: tabular-nums; }
   .site-opt.selected { border-color: var(--wine); background: var(--peach-soft); }
   .site-opt.selected .fee { color: var(--wine); }
@@ -312,13 +313,14 @@
     { code: 'rojita', name: 'Rojita', fee: 150 },
     { code: 'petal', name: 'PETAL ONLINE（COCO DEAL／LILLIAN CARAT）', fee: 70 },
     { code: 'runway', name: 'RUNWAY channel', fee: 70 },
-    { code: DEFAULT_SITE_CODE, name: '不是這幾個網站', fee: 0 }
+    { code: DEFAULT_SITE_CODE, name: '不是這幾個網站', fee: 0,
+      note: '可能會再加日本境內運費（約 NT$50～180，依網站而定），小幫手確認後會再跟您報最終價格 🙏' }
   ];
   siteOpts.innerHTML = SITES.map(function (s) {
     var isDefault = s.code === DEFAULT_SITE_CODE;
     return '<label class="site-opt' + (isDefault ? ' selected' : '') + '" data-code="' + s.code + '">' +
       '<input type="radio" name="site" value="' + s.code + '"' + (isDefault ? ' checked' : '') + ' />' +
-      '<span class="name">' + s.name + '</span>' +
+      '<span class="name">' + s.name + (s.note ? '<span class="note">' + s.note + '</span>' : '') + '</span>' +
       '</label>';
   }).join('');
 
