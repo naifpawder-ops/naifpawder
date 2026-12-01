@@ -108,6 +108,16 @@ ul.clean li::marker{color:var(--rose)}
 .qrow.sum{border-bottom:0}
 .qrow.sum b{color:var(--ink)}
 .quote p{font-size:14.5px;color:var(--muted)}
+.go{background:var(--paper);border-radius:20px;padding:22px 20px;box-shadow:var(--shadow);border-top:6px solid var(--deep);gap:14px}
+.go h2{font-size:26px;font-weight:700}
+.go .call{background:color-mix(in srgb,var(--pink) 55%,transparent);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;font-size:15.5px}
+.go .call > b{font-family:var(--serif);color:var(--deep);font-size:17px}
+.go .call a{color:var(--deep);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.go .checklist li{background:var(--bg);border:0}
+.go .checklist small{display:block;font-size:13.5px;color:var(--faint);margin-top:2px}
+.go .after{font-size:15.5px;color:var(--muted)}
+.go .after b{color:var(--ink)}
+.go .srcnote{font-size:12.5px;color:var(--faint)}
 footer{font-size:13.5px;color:var(--faint);text-align:center;display:flex;flex-direction:column;gap:6px;align-items:center}
 footer .stamp{font:500 11px/1 var(--mono);letter-spacing:.35em;color:var(--rose);border:1.5px solid var(--rose);border-radius:999px;padding:8px 14px}
 
@@ -141,8 +151,28 @@ footer .stamp{font:500 11px/1 var(--mono);letter-spacing:.35em;color:var(--rose)
     <span class="to">給 Lala 的小筆記 🎀</span>
     <h1>行號還是有限公司?</h1>
     <p class="lead">花結要正式登記了,兩種都可以,但責任、稅、發票、花費都不一樣。這頁把差別攤開來,也寫下我們為什麼比較傾向開有限公司。</p>
-    <span class="answer">目前的想法:<b>有限公司</b>,細節再跟會計師確認</span>
+    <span class="answer">決定:<b>先辦行號</b>(下面留著當初的比較)</span>
   </header>
+
+  <section class="go">
+    <span class="tag">BEFORE YOU GO · 出門前</span>
+    <h2>辦行號要帶的東西</h2>
+    <div class="call">
+      <b>先打電話確認要去哪裡</b>
+      <p>國稅局免費電話 <a href="tel:0800000321">0800-000-321</a>。跟對方說「我們是網路代購、收佣金,要辦行號」,問清楚要<b>先去市/縣政府辦商業登記</b>,還是<b>直接到國稅局辦稅籍登記</b>就好。</p>
+      <p>一般辦行號是先到市/縣政府登記,資料會自動轉給國稅局;但「網路銷售」的資料還是要另外到國稅局登記。</p>
+    </div>
+    <ul class="checklist">
+      <li><span><b>負責人身分證</b>正本+影本、<b>戶口名簿</b>影本</span></li>
+      <li><span><b>負責人印章</b></span></li>
+      <li><span><b>營業地址證明</b>:房屋稅單或權狀影本;用租的帶租約;用家人的房子,帶家人寫的同意書<small>官方清單沒寫,但通常會問,帶著比較保險</small></span></li>
+      <li><span><b>網路銷售資料</b>:網站 hanajie.com、LINE 官方帳號 @hanajie、IG 帳號<small>網路賣家要把網址和帳號登記上去</small></span></li>
+      <li><span><b>2~3 個想好的行號名稱</b>,第一個被用走時可以換</span></li>
+      <li><span>如果是兩個人<b>合夥</b>:再帶<b>合夥契約副本</b>和另一位合夥人的身分證影本</span></li>
+    </ul>
+    <p class="after">辦好拿到<b>統一編號</b>後:網路賣家要在網頁明顯的地方寫上行號名稱和統編,把統編傳給我,我會加到官網、報價網站和 LINE 機器人。</p>
+    <p class="srcnote">依財政部稅務入口網「營業人申請稅籍登記應檢附那些文件」整理,2026 年 12 月。</p>
+  </section>
 
   <div class="tickets" aria-label="兩種登記方式">
     <article class="ticket">
