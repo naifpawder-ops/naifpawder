@@ -212,6 +212,56 @@
   }
   #backtop.show{opacity:1; visibility:visible; transform:translateY(0)}
   #backtop:hover{background:var(--ink)}
+  /* 購物車(2026-12-01) */
+  .qtyrow{display:flex; align-items:center; gap:12px; margin-bottom:14px; font-size:13px; color:var(--muted); letter-spacing:1px}
+  .qty{display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px; overflow:hidden; background:#fff}
+  .qty button{width:34px; height:32px; border:none; background:#fff; color:var(--wine); font-size:17px; cursor:pointer}
+  .qty button:disabled{color:var(--line); cursor:default}
+  .qty span{min-width:26px; text-align:center; color:var(--ink); font-size:14px; font-variant-numeric:tabular-nums}
+  .stockleft{font-size:12px; color:var(--wine)}
+  button.buy{width:100%; border:none; cursor:pointer; font-family:inherit}
+  .buy.added{background:var(--wine); color:#fff}
+  #cartfab{
+    position:fixed; right:20px; bottom:76px; z-index:60; display:none; align-items:center; gap:8px;
+    border:none; border-radius:999px; background:var(--wine); color:#fff; font-size:14px; font-weight:600;
+    letter-spacing:1px; padding:12px 18px; cursor:pointer; box-shadow:0 6px 18px rgba(90,31,43,.35); font-family:inherit;
+  }
+  #cartfab.show{display:inline-flex}
+  #cartfab .n{background:var(--yellow); color:var(--wine); border-radius:999px; min-width:22px; height:22px;
+    display:inline-grid; place-items:center; font-size:12px; padding:0 6px; font-variant-numeric:tabular-nums}
+  #cartfab.bump{animation:bump .4s}
+  @keyframes bump{40%{transform:scale(1.12)}}
+  .cshade{position:fixed; inset:0; background:rgba(90,31,43,.45); z-index:110; opacity:0; visibility:hidden; transition:.25s}
+  .cshade.open{opacity:1; visibility:visible}
+  .cdrawer{
+    position:fixed; top:0; right:0; bottom:0; width:min(420px,100%); background:#fff; z-index:120;
+    display:flex; flex-direction:column; transform:translateX(100%); transition:transform .28s ease;
+    box-shadow:-10px 0 40px rgba(90,31,43,.25);
+  }
+  .cdrawer.open{transform:none}
+  .cdh{display:flex; align-items:center; justify-content:space-between; padding:16px; border-bottom:1px solid var(--line)}
+  .cdh h3{color:var(--wine); font-size:18px; letter-spacing:3px; font-weight:600}
+  .cdh button{border:1px solid var(--line); background:#fff; color:var(--wine); border-radius:999px; padding:7px 14px; cursor:pointer; font-family:inherit; font-size:13px}
+  .clines{flex:1; overflow-y:auto; padding:6px 16px}
+  .cline{display:grid; grid-template-columns:64px 1fr auto; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); align-items:start}
+  .cline img,.cline .ph{width:64px; height:84px; object-fit:cover; border-radius:4px; background:#f0ebe4}
+  .cline .b{font-size:12px; color:var(--muted)}
+  .cline .nm{font-size:14px; color:var(--ink); line-height:1.4; margin:2px 0 4px}
+  .cline .sz{font-size:12px; color:var(--muted); margin-bottom:8px}
+  .cline .pr{font-size:14px; font-weight:600; color:var(--wine); text-align:right; white-space:nowrap}
+  .cline .del{display:block; margin:10px 0 0 auto; border:none; background:none; color:var(--muted); font-size:12px; cursor:pointer; text-decoration:underline; font-family:inherit}
+  .cline.gone{opacity:.5}
+  .cempty{text-align:center; color:var(--muted); padding:48px 12px; line-height:1.9}
+  .cfoot{border-top:1px solid var(--line); padding:14px 16px 18px; background:var(--bg)}
+  .ctot{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:12px; color:var(--ink); font-size:14px}
+  .ctot b{font-size:22px; color:var(--wine); font-variant-numeric:tabular-nums}
+  .toline{display:block; width:100%; border:none; border-radius:999px; background:#06c755; color:#fff; font-size:15px;
+    font-weight:600; letter-spacing:1px; padding:13px; cursor:pointer; font-family:inherit}
+  .toline:disabled{background:#bfe9cf; cursor:default}
+  .ccopy{display:block; width:100%; margin-top:8px; border:1px solid #06c755; background:#fff; color:#06c755; border-radius:999px;
+    padding:10px; font-size:13px; cursor:pointer; font-family:inherit}
+  .cnote{font-size:12px; color:var(--muted); line-height:1.7; margin-top:10px}
+  .cnote a{color:#06c755}
   footer{text-align:center; padding:32px 20px; color:var(--muted); font-size:13px; background:var(--bg)}
   @media (max-width:480px){
     header{padding:38px 16px 30px}
@@ -231,6 +281,7 @@
     .about{padding:44px 18px}
     .about-title{font-size:22px; letter-spacing:5px}
     .gnav{width:30px; height:30px; font-size:16px}
+    #cartfab{right:14px; bottom:76px}
   }
   @media (max-width:360px){
     .grid{grid-template-columns:1fr}
@@ -268,9 +319,21 @@
   </div>
 
   <button id="backtop" title="回到頂端">↑</button>
+  <button id="cartfab" aria-label="打開購物車">🛒 購物車 <span class="n" id="cartn">0</span></button>
+  <div class="cshade" id="cshade"></div>
+  <aside class="cdrawer" id="cdrawer" aria-label="購物車" aria-hidden="true">
+    <div class="cdh"><h3>購物車</h3><button id="cclose">← 繼續逛</button></div>
+    <div class="clines" id="clines"></div>
+    <div class="cfoot">
+      <div class="ctot"><span id="ctotn">共 0 件</span><b id="ctot">NT$0</b></div>
+      <button class="toline" id="toline">傳給花結官方 LINE 下單</button>
+      <button class="ccopy" id="ccopy">複製下單清單</button>
+      <p class="cnote">按綠色按鈕會打開<a href="https://line.me/R/ti/p/@hanajie" target="_blank" rel="noopener">花結官方 LINE(@hanajie)</a>,下單內容已經打好,按「傳送」就會自動加入購物車。打不開的話按「複製下單清單」,再貼到官方 LINE 也可以。</p>
+    </div>
+  </aside>
 
   <footer>
-    下單 & 超商取貨透過「7-11 賣貨便」· 點商品看詳情預訂
+    點商品選尺寸加入購物車 · 一鍵傳到官方 LINE 下單
   </footer>
 
 <script>
@@ -346,7 +409,7 @@ function render(){
         <div class="price">${priceHtml(p)}</div>
         ${sold
           ? `<span class="buy disabled">已 售 完</span>`
-          : `<a class="buy" onclick="openDetail(${idx})">看 詳 情 · 預 訂</a>`}
+          : `<a class="buy" onclick="openDetail(${idx})">看 詳 情 · 加 入 購 物 車</a>`}
       </div>`;
     grid.appendChild(card);
   });
@@ -389,6 +452,7 @@ function openDetail(idx){
   const modal = document.getElementById("modal");
   const opts = sizeOptions(p);
   SELECTED_SIZE = opts.length ? opts[0] : (p.size||"");
+  SELECTED_QTY = 1; CURRENT_IDX = idx;
   const many = p.photos && p.photos.length>1;
   const gallery = (p.photos && p.photos.length)
     ? `<div class="gallery-wrap">
@@ -412,7 +476,7 @@ function openDetail(idx){
       ${p.note?`<div class="mnote">${p.note}</div>`:``}
       ${sold
         ? `<span class="buy disabled">已 售 完</span>`
-        : `<div class="orderhint">🎀 <b>下單提醒:</b>送出表單為預訂,<b>完成匯款並經闆娘對帳確認後才算下單成功</b>。確認收款後才會替你安排賣貨便寄件唷。</div>
+        : `<div class="orderhint">🎀 <b>怎麼下單:</b>選好尺寸、數量後加入購物車,挑完按右下角「購物車」→「傳給花結官方 LINE」,<b>完成匯款並經闆娘對帳確認後才算下單成功</b>唷。</div>
            <div id="orderbtns">${orderButtons(p)}</div>`}
       ${p.code ? `<a class="buy line" id="copylinkbtn" href="#" onclick="copyItemLink(${idx});return false;">🔗 複製商品連結</a>` : ``}
     </div>`;
@@ -426,7 +490,8 @@ function openDetail(idx){
         sp.querySelectorAll(".opts button").forEach(b=>b.classList.remove("on"));
         btn.classList.add("on");
         SELECTED_SIZE = btn.dataset.size;
-        document.getElementById("orderbtns").innerHTML = orderButtons(p);
+        SELECTED_QTY = 1;
+        const ob = document.getElementById("orderbtns"); if(ob) ob.innerHTML = orderButtons(p);
       };
     });
   }
@@ -455,32 +520,138 @@ function openFromUrlIfMatched(){
   const idx = PRODUCTS.findIndex(p=>p.code && p.code.toUpperCase()===code.toUpperCase());
   if(idx>-1) openDetail(idx);
 }
-const FORM_ITEM_ENTRY = "entry.1407104401";
-function orderButtons(p){
-  const sizePart = SELECTED_SIZE ? `(${SELECTED_SIZE})` : "";
-  const itemName = `${p.brand} ${p.name}${sizePart}`;
-  const info = `${itemName} / ${p.type} / NT$${p.price}`;
-  let html = "";
-  if(LINKS.ORDER_FORM_URL){
-    let url;
-    if(FORM_ITEM_ENTRY){
-      const sep = LINKS.ORDER_FORM_URL.includes("?") ? "&" : "?";
-      url = `${LINKS.ORDER_FORM_URL}${sep}usp=pp_url&${FORM_ITEM_ENTRY}=${encodeURIComponent(itemName)}`;
-    }else{
-      url = LINKS.ORDER_FORM_URL + "#" + encodeURIComponent(itemName);
-    }
-    html += `<a class="buy" href="${url}" target="_blank" rel="noopener">我 要 預 訂</a>`;
-  } else {
-    html += `<a class="buy" href="#" onclick="alert('下單表單建好後這裡會自動連過去,先用下面的 LINE 私訊闆娘');return false;">我 要 預 訂</a>`;
-  }
-  if(LINKS.LINE_URL){
-    const lineUrl = LINKS.LINE_URL;
-    html += `<a class="buy line" href="${lineUrl}" target="_blank" rel="noopener" onclick="navigator.clipboard&&navigator.clipboard.writeText('${info.replace(/'/g,"\\'")}')">LINE 詢 問(已複製品名)</a>`;
-  } else {
-    html += `<a class="buy line" href="#" onclick="alert('LINE 連結設定好後這裡會自動連過去');return false;">LINE 詢 問</a>`;
-  }
-  return html;
+/* ───── 購物車(2026-12-01) ─────
+   跟「花結日牌速報」同一套用法:加入購物車 → 按綠色按鈕打開官方 LINE、訊息已打好。
+   ⚠️ 傳出去的文字格式 LINE 機器人(worker.js 的 handleXianghuoListText_)會解析,
+   要改格式得兩邊一起改。刻意用「編號」不用「品號」(品號是日牌目錄/速報專用)。
+   價格以機器人回 Sheet 查到的為準,這裡顯示的只是參考。 */
+const LINE_OA = "@hanajie";
+const CART_KEY = "hj-stock-cart";
+let SELECTED_QTY = 1, CURRENT_IDX = -1;
+let CART = [];
+try { CART = JSON.parse(localStorage.getItem(CART_KEY) || "[]"); if(!Array.isArray(CART)) CART = []; } catch(e){ CART = []; }
+const saveCart = ()=>{ try { localStorage.setItem(CART_KEY, JSON.stringify(CART)); } catch(e){} };
+const fmtNT = n => "NT$" + Number(n||0).toLocaleString();
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const byCode = code => PRODUCTS.find(p=>p.code && p.code.toUpperCase()===String(code).toUpperCase());
+// 這個尺寸最多能買幾件:Sheet 有填「S庫存」這種欄位就照它,沒填就最多 9 件
+function stockLeft(p, size){
+  const k = String(size||"").toUpperCase();
+  return p && p.stock && k in p.stock ? p.stock[k] : 9;
 }
+function inCartQty(code, size){
+  return CART.filter(l=>l.code===code && l.size===size).reduce((a,l)=>a+l.qty,0);
+}
+function orderButtons(p){
+  if(!p.code) return `<a class="buy line" href="https://line.me/R/ti/p/@hanajie" target="_blank" rel="noopener">LINE 詢 問</a>`;
+  const max = Math.max(0, stockLeft(p, SELECTED_SIZE) - inCartQty(p.code, SELECTED_SIZE));
+  if(SELECTED_QTY > max) SELECTED_QTY = Math.max(1, max);
+  const left = stockLeft(p, SELECTED_SIZE);
+  if(max<=0){
+    const msg = left<=0 ? "這 個 尺 寸 已 售 完" : "已 全 部 在 購 物 車 裡";
+    return `<span class="buy disabled">${msg}</span>`;
+  }
+  return `<div class="qtyrow">數量
+      <span class="qty"><button data-q="-1" ${SELECTED_QTY<=1?"disabled":""} aria-label="減少">−</button><span>${SELECTED_QTY}</span><button data-q="1" ${SELECTED_QTY>=max?"disabled":""} aria-label="增加">＋</button></span>
+      ${left<=3 ? `<span class="stockleft">只剩 ${left} 件</span>` : ``}
+    </div>
+    <button class="buy" id="addcart">加 入 購 物 車</button>`;
+}
+function refreshOrderBtns(){
+  const box = document.getElementById("orderbtns");
+  if(box && CURRENT_IDX>-1) box.innerHTML = orderButtons(PRODUCTS[CURRENT_IDX]);
+}
+function addToCart(){
+  const p = PRODUCTS[CURRENT_IDX]; if(!p || !p.code) return;
+  const size = SELECTED_SIZE || "";
+  const ex = CART.find(l=>l.code===p.code && l.size===size);
+  if(ex) ex.qty += SELECTED_QTY; else CART.push({code:p.code, size, qty:SELECTED_QTY});
+  saveCart(); renderCart();
+  const fab = document.getElementById("cartfab");
+  fab.classList.remove("bump"); void fab.offsetWidth; fab.classList.add("bump");
+  const btn = document.getElementById("addcart");
+  if(btn){ btn.textContent = "已 加 入 購 物 車 ✓"; btn.classList.add("added"); btn.disabled = true; }
+  setTimeout(()=>{ SELECTED_QTY = 1; refreshOrderBtns(); }, 1200);
+}
+// 售完 / 下架 / 超過庫存的品項:購物車裡標灰,不會被傳出去
+function lineStatus(l){
+  const p = byCode(l.code);
+  if(!p) return {p:null, ok:false, why:"商品已下架"};
+  if(p.status==="售完") return {p, ok:false, why:"已售完"};
+  if(stockLeft(p, l.size)<=0) return {p, ok:false, why:"這個尺寸已售完"};
+  return {p, ok:true};
+}
+function liveLines(){ return CART.map(l=>Object.assign({l}, lineStatus(l))).filter(x=>x.ok); }
+function cartText(){
+  const live = liveLines(); if(!live.length) return "";
+  let n = 0, tot = 0;
+  const rows = live.map(({l,p})=>{
+    const q = Math.min(l.qty, stockLeft(p, l.size));
+    n += q; tot += p.price*q;
+    return [p.brand, p.name, `編號 ${p.code}`].concat(l.size?[`尺寸 ${l.size}`]:[]).concat([fmtNT(p.price)]).concat(q>1?[`數量 ${q}`]:[]).join("｜");
+  });
+  return `【花結現貨】下單清單\n${rows.join("\n")}\n合計 ${fmtNT(tot)}(共 ${n} 件)`;
+}
+function renderCart(){
+  const live = liveLines();
+  const n = live.reduce((a,x)=>a+Math.min(x.l.qty, stockLeft(x.p, x.l.size)),0);
+  const tot = live.reduce((a,x)=>a+x.p.price*Math.min(x.l.qty, stockLeft(x.p, x.l.size)),0);
+  const fab = document.getElementById("cartfab");
+  document.getElementById("cartn").textContent = n;
+  fab.classList.toggle("show", CART.length>0);
+  document.getElementById("ctotn").textContent = `共 ${n} 件`;
+  document.getElementById("ctot").textContent = fmtNT(tot);
+  document.getElementById("toline").disabled = !live.length;
+  document.getElementById("ccopy").disabled = !live.length;
+  const box = document.getElementById("clines");
+  if(!CART.length){ box.innerHTML = `<div class="cempty">購物車還是空的<br>點商品選好尺寸就可以加進來 🎀</div>`; return; }
+  box.innerHTML = CART.map((l,i)=>{
+    const st = lineStatus(l), p = st.p;
+    const max = p ? stockLeft(p, l.size) : 0;
+    const img = p && p.photos && p.photos[0] ? `<img src="${esc(p.photos[0])}" alt="">` : `<div class="ph"></div>`;
+    return `<div class="cline ${st.ok?"":"gone"}">
+      ${img}
+      <div>
+        <div class="b">${esc(p?p.brand:"")}</div>
+        <div class="nm">${esc(p?p.name:l.code)}</div>
+        <div class="sz">${l.size?`尺寸 ${esc(l.size)}`:``}${st.ok?``:` · <b style="color:var(--wine)">${st.why}</b>`}</div>
+        ${st.ok ? `<span class="qty"><button data-lq="${i}" data-d="-1" ${l.qty<=1?"disabled":""} aria-label="減少">−</button><span>${l.qty}</span><button data-lq="${i}" data-d="1" ${l.qty>=max?"disabled":""} aria-label="增加">＋</button></span>` : ``}
+      </div>
+      <div>
+        <div class="pr">${st.ok?fmtNT(p.price*Math.min(l.qty,max)):""}</div>
+        <button class="del" data-del="${i}">移除</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+function openCart(o){
+  document.getElementById("cdrawer").classList.toggle("open", o);
+  document.getElementById("cshade").classList.toggle("open", o);
+  document.getElementById("cdrawer").setAttribute("aria-hidden", !o);
+  document.body.style.overflow = o ? "hidden" : (document.getElementById("modal").classList.contains("open") ? "hidden" : "");
+}
+async function copyCartText(){
+  const text = cartText(); if(!text) return;
+  try { await navigator.clipboard.writeText(text); }
+  catch(e){ const ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");}catch(e2){} ta.remove(); }
+  const b = document.getElementById("ccopy"); b.textContent = "已複製!貼到官方 LINE 就能下單";
+  setTimeout(()=>{ b.textContent = "複製下單清單"; }, 2200);
+}
+document.addEventListener("click", e=>{
+  const t = e.target;
+  const q = t.closest("[data-q]");
+  if(q && !q.disabled){ SELECTED_QTY = Math.max(1, SELECTED_QTY + +q.dataset.q); return refreshOrderBtns(); }
+  if(t.closest("#addcart")) return addToCart();
+  if(t.closest("#cartfab")) return openCart(true);
+  if(t.closest("#cclose") || t.id==="cshade") return openCart(false);
+  const lq = t.closest("[data-lq]");
+  if(lq && !lq.disabled){ const l = CART[+lq.dataset.lq]; const p = byCode(l.code);
+    l.qty = Math.min(stockLeft(p, l.size), Math.max(1, l.qty + +lq.dataset.d)); saveCart(); renderCart(); return refreshOrderBtns(); }
+  const dl = t.closest("[data-del]");
+  if(dl){ CART.splice(+dl.dataset.del, 1); saveCart(); renderCart(); return refreshOrderBtns(); }
+  if(t.closest("#toline")){ const text = cartText(); if(text) location.href = `https://line.me/R/oaMessage/${LINE_OA}/?${encodeURIComponent(text)}`; return; }
+  if(t.closest("#ccopy")) return copyCartText();
+});
 function renderFilters(){
   const nav = document.getElementById("filters");
   nav.innerHTML = "";
@@ -507,7 +678,9 @@ function renderSocial(){
   box.innerHTML = html;
 }
 document.addEventListener("keydown", e=>{
-  if(e.key==="Escape") closeDetail();
+  if(e.key!=="Escape") return;
+  if(document.getElementById("cdrawer").classList.contains("open")) return openCart(false);
+  closeDetail();
 });
 function initBackTop(){
   const btn = document.getElementById("backtop");
@@ -553,6 +726,8 @@ function parseSheetCsv(text){
     waist:col("腰圍"), hip:col("臀圍"),
     photos:col("照片"), note:col("備註說明"), code:col("商品編號"),
   };
+  const stockCols = [];
+  head.forEach((h,i)=>{ const m=h.match(/^(.+)庫存$/); if(m) stockCols.push({size:m[1].trim().toUpperCase(), i}); });
   const num = v => { const n=parseFloat((v||"").replace(/[^\d.]/g,""),10); return isNaN(n)?0:n; };
   const get = (cells,i) => i>=0 && i<cells.length ? cells[i].trim() : "";
   return lines.slice(1).map(line=>{
@@ -567,6 +742,7 @@ function parseSheetCsv(text){
       m:{衣長:get(c,ci.len),肩寬:get(c,ci.shoulder),胸寬:get(c,ci.chest),腰圍:get(c,ci.waist),臀圍:get(c,ci.hip),袖長:get(c,ci.sleeve)},
       note:get(c,ci.note),
       code:get(c,ci.code),
+      stock:Object.fromEntries(stockCols.map(sc=>[sc.size,get(c,sc.i)]).filter(([k,v])=>/^\d+$/.test(v)).map(([k,v])=>[k,+v])),
     };
   }).filter(Boolean);
 }
@@ -580,7 +756,7 @@ function loadProducts(){
     .then(text=>{
       const items = parseSheetCsv(text);
       if(items.length){ PRODUCTS = items; }
-      renderFilters(); render(); openFromUrlIfMatched();
+      renderFilters(); render(); renderCart(); openFromUrlIfMatched();
     })
     .catch(err=>{
       console.warn("讀試算表失敗,先顯示範例商品。", err);
