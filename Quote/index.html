@@ -124,16 +124,16 @@
     daiBump: 30, bumpFullNT: 2080, bumpZeroNT: 2500,
     daiOverLive: 90,         // 約 ¥10,870 以下：基本代訂價至少比連線正式價公式貴 $90
     // 代訂倍率：依「衣服價 NT」平滑變化（[衣服價 NT, 倍率]），中價對齊日牌速報新品舊價，高價最低 ×0.243
-    daiCurve: [[1000, 0.28], [2000, 0.262], [2500, 0.258], [3120, 0.2535], [4160, 0.2508], [5000, 0.248], [6240, 0.2455], [9360, 0.244], [12000, 0.243]],
+    daiCurve: [[1000, 0.28], [2000, 0.262], [2500, 0.258], [3120, 0.2535], [4000, 0.2512], [6000, 0.240]],
     flight: {
       preorderStart: '2026-12-29',
       start: '2027-01-03',
       end: '2027-01-06',
       label: '1/3–1/6',
       // 連線倍率：NT$2,500 以下 → NT$6,000 以上（真的高價）
-      preCurve: [[2500, 0.238], [6000, 0.237]],      // 預購價
-      liveCurve: [[2500, 0.242], [6000, 0.240]],     // 正式價（親飛期間）
-      noRefundPre: 0.240,                            // 非退稅品牌（Darich、M me eme）預購倍率
+      preCurve: [[2500, 0.238], [4000, 0.2376], [6000, 0.233]],      // 預購價
+      liveCurve: [[2500, 0.242], [4000, 0.2411], [6000, 0.236]],     // 正式價（親飛期間）
+      noRefundPre: [[4000, 0.240], [6000, 0.236]],                          // 非退稅品牌（Darich、M me eme）預購倍率
       lowAdd: 200, lowAddMaxJpy: 10000,                 // 同舊公式：日幣 ¥10,000 以下（含）加 $200
       lowAddFull: 2080, lowAddZero: 2260,              // 只給代訂保護價用：$200 在 ¥10,000–約 ¥10,870 平滑遞減
       floorMaxJpy: 10000,                              // 「每件至少賺 $500」只用在 ¥10,000 以下
@@ -226,7 +226,7 @@
   // 但正式價至少比基本代訂價便宜 $50、預購價便宜 $70。stage = 'pre' 預購價、'live' 正式價。
   function lianxianPrice(jpy, baseDai, site, stage) {
     var f = CONFIG.flight, nt = jpy * CONFIG.rate, noRef = site && site.noRefund;
-    var m = stage === 'pre' ? (noRef ? f.noRefundPre : interp(nt, f.preCurve)) : interp(nt, f.liveCurve);
+    var m = stage === 'pre' ? (noRef ? interp(nt, f.noRefundPre) : interp(nt, f.preCurve)) : interp(nt, f.liveCurve);
     var add = jpy <= f.lowAddMaxJpy ? f.lowAdd : 0;
     var floor = jpy <= f.floorMaxJpy ? nt * (noRef ? 1 : 1 - f.refundShare) + f.minProfit : 0;
     return Math.min(roundUp10(Math.max(jpy * m + add, floor)), baseDai - (stage === 'pre' ? f.preSave : f.liveSave));
