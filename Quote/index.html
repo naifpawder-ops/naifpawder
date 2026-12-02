@@ -1,423 +1,347 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>花結報價機</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
-
-  /* 2026-11-04 修正(闆娘原話:「你這個html給我不是這個介面啊」,截圖
-     顯示整個工具在深色底色下渲染)——這個檔案是要直接貼進花結官網 HTML
-     的獨立元件,不是透過 Claude 的 Artifact 平台顯示(平台才會有
-     data-theme 標記機制去分辨「使用者自己選深色」還是「系統預設跟著裝置」);
-     貼到官網之後,只要瀏覽的客人手機/電腦本身是深色模式,原本的
-     @media (prefers-color-scheme: dark) 就會讓這個小工具自己跳成深色,
-     跟官網其他部分(維持原本配色)完全對不起來、風格不一致。拿掉深色
-     模式這段,固定使用花結品牌的淺色配色,不管瀏覽者裝置是什麼模式都
-     長得一樣,跟官網其他地方的視覺一致。 */
-  :root {
-    --bg: #fff5f4;
-    --card: #ffffff;
-    --peach: #ffc0be;
-    --peach-soft: #ffe3e1;
-    --yellow: #ffdc5c;
-    --wine: #a5243d;
-    --wine-deep: #7c1a2e;
-    --ink: #5a1f2b;
-    --muted: #b08a90;
-    --line: #f6d9d7;
-    --morandi: #b5754b;
-    --shadow: 0 18px 40px -22px rgba(165, 36, 61, 0.35);
-  }
-
-  * { box-sizing: border-box; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font-family: "Noto Sans TC", "PingFang TC", sans-serif;
-    display: flex;
-    justify-content: center;
-    padding: 28px 16px 48px;
-  }
-  .page { width: 100%; max-width: 440px; }
-
-  .brand {
-    text-align: center;
-    margin-bottom: 22px;
-  }
-  .brand .mark {
-    font-size: 26px;
-    letter-spacing: 0.04em;
-  }
-  .brand h1 {
-    font-family: "Noto Serif TC", serif;
-    font-weight: 700;
-    font-size: 22px;
-    margin: 6px 0 4px;
-    color: var(--wine);
-    text-wrap: balance;
-  }
-  .brand p {
-    margin: 0;
-    font-size: 13px;
-    color: var(--muted);
-  }
-
-  .card {
-    background: var(--card);
-    border-radius: 24px;
-    box-shadow: var(--shadow);
-    padding: 24px 22px 22px;
-    margin-bottom: 16px;
-  }
-
-  .field-label {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--wine);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin-bottom: 10px;
-  }
-
-  .price-input-row {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    border: 2px solid var(--line);
-    border-radius: 16px;
-    padding: 10px 16px;
-    transition: border-color 0.15s ease;
-  }
-  .price-input-row:focus-within { border-color: var(--wine); }
-  .price-input-row .yen { font-size: 20px; color: var(--muted); font-weight: 700; }
-  .price-input-row input {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    outline: none;
-    background: transparent;
-    font-family: "Noto Serif TC", serif;
-    font-size: 30px;
-    font-weight: 700;
-    color: var(--ink);
-    font-variant-numeric: tabular-nums;
-  }
-  .price-input-row input::placeholder { color: var(--line); font-weight: 400; }
-  .price-input-row .yen-suffix { font-size: 13px; color: var(--muted); }
-
-  .hint { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6; }
-
-  .toggle-row {
-    margin-top: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    background: var(--peach-soft);
-    border-radius: 14px;
-    padding: 10px 14px;
-  }
-  .toggle-row span { font-size: 13px; }
-
-  .site-label {
-    font-size: 13px;
-    font-weight: 700;
-    color: var(--wine);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    margin: 18px 0 4px;
-  }
-  .site-hint { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; line-height: 1.6; }
-  .site-opt {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    border: 1.5px solid var(--line);
-    border-radius: 14px;
-    padding: 9px 12px;
-    margin-bottom: 7px;
-    cursor: pointer;
-    transition: border-color 0.15s ease, background 0.15s ease;
-  }
-  .site-opt:last-child { margin-bottom: 0; }
-  .site-opt input { flex: none; accent-color: var(--wine); width: 16px; height: 16px; }
-  .site-opt .name { flex: 1; font-size: 13px; color: var(--ink); line-height: 1.4; }
-  .site-opt .note { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; }
-  .site-opt .fee { flex: none; font-size: 12.5px; font-weight: 700; color: var(--morandi); font-variant-numeric: tabular-nums; }
-  .site-opt.selected { border-color: var(--wine); background: var(--peach-soft); }
-  .site-opt.selected .fee { color: var(--wine); }
-  .switch {
-    position: relative;
-    width: 42px;
-    height: 24px;
-    flex: none;
-  }
-  .switch input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-  .switch .track {
-    position: absolute; inset: 0;
-    background: var(--line);
-    border-radius: 999px;
-    transition: background 0.15s ease;
-  }
-  .switch .thumb {
-    position: absolute; top: 3px; left: 3px;
-    width: 18px; height: 18px;
-    background: #fff;
-    border-radius: 50%;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
-    transition: transform 0.15s ease;
-  }
-  .switch input:checked + .track { background: var(--wine); }
-  .switch input:checked ~ .thumb { transform: translateX(18px); }
-
-  .results { display: grid; gap: 12px; }
-  .result-card {
-    border-radius: 20px;
-    padding: 16px 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .result-card.daiding { background: linear-gradient(135deg, var(--wine), var(--wine-deep)); }
-  .result-card.lianxian { background: linear-gradient(135deg, var(--morandi), #8f5836); }
-  .result-card .tag {
-    color: rgba(255,255,255,0.85);
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    margin-bottom: 4px;
-  }
-  .result-card .amount {
-    color: #fff;
-    font-family: "Noto Serif TC", serif;
-    font-size: 30px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .result-card .sub { color: rgba(255,255,255,0.75); font-size: 11px; margin-top: 2px; }
-  .result-card .copy-btn {
-    flex: none;
-    border: 1.5px solid rgba(255,255,255,0.55);
-    background: rgba(255,255,255,0.12);
-    color: #fff;
-    font-size: 12px;
-    font-weight: 700;
-    border-radius: 999px;
-    padding: 7px 14px;
-    cursor: pointer;
-  }
-  .result-card .copy-btn:active { background: rgba(255,255,255,0.28); }
-
-  .empty-note {
-    text-align: center;
-    color: var(--muted);
-    font-size: 13px;
-    padding: 18px 8px 6px;
-  }
-
-  .footer-card {
-    background: var(--peach-soft);
-    border-radius: 20px;
-    padding: 18px 20px;
-    font-size: 13px;
-    line-height: 1.7;
-    color: var(--ink);
-  }
-  .footer-card b { color: var(--wine); }
-
-  .toast {
-    position: fixed;
-    left: 50%; bottom: 28px;
-    transform: translate(-50%, 16px);
-    background: var(--wine);
-    color: #fff;
-    font-size: 13px;
-    font-weight: 600;
-    padding: 10px 20px;
-    border-radius: 999px;
-    box-shadow: 0 10px 24px -8px rgba(0,0,0,0.4);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease, transform 0.2s ease;
-  }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@700&family=Noto+Sans+TC:wght@400;500;700&display=swap');
+  /* 手機優先（LINE 內建瀏覽器）；固定花結淺色配色，不跟著深色模式變色 */
+  :root{color-scheme:light;--bg:#fff5f4;--card:#fff;--soft:#ffe3e1;--peach:#ffc0be;--yellow:#ffdc5c;--wine:#a5243d;--wine-deep:#7c1a2e;
+    --ink:#5a1f2b;--muted:#9a6f76;--line:#f6d9d7;--morandi:#b5754b;--shadow:0 18px 40px -22px rgba(165,36,61,.35)}
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans TC","PingFang TC",sans-serif;
+    padding:20px 14px calc(36px + env(safe-area-inset-bottom))}
+  .page{max-width:460px;margin:0 auto}
+  .brand{text-align:center;margin-bottom:16px}
+  .brand .mark{font-size:26px}
+  .brand h1{font:700 23px/1.3 "Noto Serif TC",serif;margin:4px 0;color:var(--wine)}
+  .brand p{margin:0;font-size:15px;color:var(--muted)}
+  .card{background:var(--card);border-radius:24px;box-shadow:var(--shadow);padding:20px 18px;margin-bottom:14px}
+  .lbl{display:block;font-size:15px;font-weight:700;color:var(--wine);margin:0 0 8px}
+  .lbl.mt{margin-top:18px}
+  .hint{font-size:14px;color:var(--muted);margin-top:6px}
+  .link-chip{display:flex;gap:8px;align-items:center;background:var(--soft);border-radius:14px;padding:10px 12px;font-size:14px;margin-bottom:16px;word-break:break-all}
+  .price-row{display:flex;align-items:baseline;gap:8px;border:2px solid var(--line);border-radius:16px;padding:8px 14px}
+  .price-row:focus-within{border-color:var(--wine)}
+  .price-row .yen{font-size:22px;color:var(--muted);font-weight:700}
+  .price-row input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:700 32px "Noto Serif TC",serif;color:var(--ink);font-variant-numeric:tabular-nums}
+  .price-row input::placeholder{color:var(--line);font-weight:400}
+  select,.in{width:100%;font:16px inherit;font-family:inherit;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:14px;padding:11px 12px;min-height:48px}
+  select:focus,.in:focus{outline:0;border-color:var(--wine)}
+  select{appearance:none;-webkit-appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a5243d' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:36px}
+  .site-note{font-size:14px;color:var(--muted);margin-top:6px}
+  .toggles{display:grid;gap:8px;margin-top:16px}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--soft);border-radius:14px;padding:12px 14px;font-size:15px;cursor:pointer}
+  .switch{position:relative;width:46px;height:28px;flex:none}
+  .switch input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+  .switch .track{position:absolute;inset:0;background:var(--line);border-radius:999px;transition:background .15s}
+  .switch .thumb{position:absolute;top:3px;left:3px;width:22px;height:22px;background:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+  .switch input:checked+.track{background:var(--wine)}
+  .switch input:checked~.thumb{transform:translateX(18px)}
+  .results{display:grid;gap:10px}
+  .result-card{border-radius:20px;padding:16px 18px;color:#fff}
+  .result-card.daiding{background:linear-gradient(135deg,var(--wine),var(--wine-deep))}
+  .result-card.lianxian{background:linear-gradient(135deg,var(--morandi),#8f5836)}
+  .result-card .tag{font-size:14px;font-weight:700;opacity:.9}
+  .result-card .badge{display:inline-block;margin-left:6px;background:var(--yellow);color:var(--wine-deep);font-size:13px;padding:1px 9px;border-radius:999px}
+  .result-card .amount{font:700 34px/1.2 "Noto Serif TC",serif;font-variant-numeric:tabular-nums}
+  .result-card .sub{font-size:13px;opacity:.85}
+  .ship-note{font-size:15px;background:#fff;border-radius:14px;padding:11px 14px;line-height:1.6}
+  .flight-note{text-align:center;font-size:14px;color:var(--morandi);background:#fff;border:1.5px dashed var(--peach);border-radius:16px;padding:10px 12px}
+  .empty-note{text-align:center;color:var(--muted);font-size:15px;padding:16px 8px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .seg{display:flex;background:var(--soft);border-radius:999px;padding:4px;margin-bottom:12px}
+  .seg button{flex:1;border:0;background:none;font:500 15px inherit;font-family:inherit;color:var(--ink);padding:10px;border-radius:999px;min-height:44px}
+  .seg button.on{background:var(--wine);color:#fff;font-weight:700}
+  .qty{display:flex;align-items:center;gap:10px}
+  .qty button{width:44px;height:44px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:20px;color:var(--wine)}
+  .qty span{min-width:24px;text-align:center;font-size:18px;font-weight:700}
+  .send{display:block;width:100%;margin-top:16px;border:0;border-radius:999px;background:#06c755;color:#fff;font:700 17px inherit;font-family:inherit;padding:15px;min-height:52px;cursor:pointer;text-align:center;text-decoration:none}
+  .send:active{filter:brightness(.92)}
+  .send-note{text-align:center;font-size:13px;color:var(--muted);margin-top:8px}
+  .footer{text-align:center;font-size:14px;color:var(--muted);line-height:1.8;margin-top:6px}
+  .footer b{color:var(--wine)}
+  [hidden]{display:none!important}
 </style>
 
 <div class="page">
   <div class="brand">
     <div class="mark">🎀</div>
     <h1>花結日幣報價機</h1>
-    <p>網站抓不到價格時，自己輸入含稅價格馬上換算</p>
+    <p>輸入日幣含稅價，馬上算好價格、直接下單</p>
   </div>
 
   <div class="card">
-    <div class="field-label">💴 日幣含稅價格</div>
-    <div class="price-input-row">
+    <div class="link-chip" id="linkChip" hidden>🔗 <span id="linkText"></span></div>
+    <label class="lbl" for="jpyInput">💴 日幣含稅價格</label>
+    <div class="price-row">
       <span class="yen">¥</span>
-      <input id="jpyInput" type="number" inputmode="numeric" min="0" placeholder="例如 19800" />
-      <span class="yen-suffix">円</span>
+      <input id="jpyInput" type="text" inputmode="numeric" autocomplete="off" placeholder="例如 19800">
     </div>
-    <div class="hint">看網站上商品頁標示的「税込」價格，直接輸入數字就好（不用輸入逗號）</div>
+    <div class="hint">看商品頁「税込」的價格，只輸入數字</div>
 
-    <div class="toggle-row">
-      <span>這是鞋子或包包嗎？</span>
-      <label class="switch">
-        <input id="shoeToggle" type="checkbox" />
-        <span class="track"></span>
-        <span class="thumb"></span>
-      </label>
-    </div>
+    <label class="lbl mt" for="siteSel">🛍️ 商品在哪個網站</label>
+    <select id="siteSel"></select>
+    <div class="site-note" id="siteNote" hidden></div>
 
-    <div id="siteSection">
-      <div class="site-label">📦 商品來源網站（只影響代訂價格）</div>
-      <div class="site-hint">這幾個網站代訂會多收一點運費／服務費，選到就自動加進代訂價格，連線價格不受影響。</div>
-      <div id="siteOpts"></div>
+    <div class="toggles">
+      <label class="toggle">這是外套／大衣
+        <span class="switch"><input id="coatToggle" type="checkbox"><span class="track"></span><span class="thumb"></span></span></label>
+      <label class="toggle">這是鞋子／包包
+        <span class="switch"><input id="shoeToggle" type="checkbox"><span class="track"></span><span class="thumb"></span></span></label>
     </div>
   </div>
 
-  <div id="resultsWrap">
-    <div class="empty-note">輸入價格後，代訂／連線報價會出現在這裡 🎀</div>
+  <div id="resultsWrap" class="card"><div class="empty-note">輸入價格後，報價會出現在這裡 🎀</div></div>
+
+  <div class="card" id="orderCard" hidden>
+    <label class="lbl">✍️ 想訂這件？填好按下面綠色按鈕</label>
+    <div class="seg" id="kindSeg" hidden>
+      <button type="button" data-k="dai" class="on">代訂</button>
+      <button type="button" data-k="lian">親飛連線</button>
+    </div>
+    <div class="two">
+      <div><label class="lbl" for="colorIn" style="font-size:14px">顏色</label><input class="in" id="colorIn" placeholder="例如 黑色"></div>
+      <div><label class="lbl" for="sizeIn" style="font-size:14px">尺寸</label><input class="in" id="sizeIn" placeholder="例如 M、1"></div>
+    </div>
+    <label class="lbl mt" style="font-size:14px">數量</label>
+    <div class="qty"><button type="button" id="qMinus" aria-label="減少">−</button><span id="qty">1</span><button type="button" id="qPlus" aria-label="增加">＋</button></div>
+    <a class="send" id="sendBtn" href="#">📩 傳給花結下單</a>
+    <div class="send-note">會打開花結官方 LINE，按「傳送」就完成登記</div>
   </div>
 
-  <div class="footer-card">
-    確定要買的話，直接在 LINE 聊天室跟我們留言<b>顏色</b>／<b>尺寸</b>就可以囉 💌
-  </div>
+  <div class="footer">含國際運費、<b>不用二補</b><br>日本運費、台灣運費另計｜代訂約 10–20 個工作天到貨</div>
 </div>
 
-<div class="toast" id="toast"></div>
-
 <script>
-  var jpyInput = document.getElementById('jpyInput');
-  var shoeToggle = document.getElementById('shoeToggle');
-  var resultsWrap = document.getElementById('resultsWrap');
-  var siteOpts = document.getElementById('siteOpts');
-  var toastEl = document.getElementById('toast');
+  // 2026-12-01 定案版（第二版）：代訂、連線改成「倍率型」定價，日本運費改成依品牌另計。
+  // 這份設定要跟 LINE 機器人、官網、闆娘報價小幫手用同一份，各處算出來的數字才會一致。
+  // 闆娘以後改匯率、親飛日期，只要改這一段就好。
+  var CONFIG = {
+    rate: 0.208,             // 換算匯率（衣服價 NT = 日幣 × 0.208，也用來判斷價位）
+    lowAdd: 400,             // 代訂低價品：日幣 × 匯率 ＋ $400（含集運、台灣段、人工與服務費）
+    coatExtra: 130,          // 外套／大衣多出的集運重量
+    // 12/1：日幣約 ¥10,000 以下代訂再加 $30（衣服價 NT$2,080 以下全加，到 NT$2,500 平滑減到 0）
+    daiBump: 30, bumpFullNT: 2080, bumpZeroNT: 2500,
+    daiOverLive: 90,         // 約 ¥10,870 以下：基本代訂價至少比連線正式價公式貴 $90
+    // 代訂倍率：依「衣服價 NT」平滑變化（[衣服價 NT, 倍率]），中價對齊日牌速報新品舊價，高價最低 ×0.243
+    daiCurve: [[1000, 0.28], [2000, 0.262], [2500, 0.258], [3120, 0.2535], [4160, 0.2508], [5000, 0.248], [6240, 0.2455], [9360, 0.244], [12000, 0.243]],
+    flight: {
+      preorderStart: '2026-12-29',
+      start: '2027-01-03',
+      end: '2027-01-06',
+      label: '1/3–1/6',
+      // 連線倍率：NT$2,500 以下 → NT$6,000 以上（真的高價）
+      preCurve: [[2500, 0.238], [6000, 0.237]],      // 預購價
+      liveCurve: [[2500, 0.242], [6000, 0.240]],     // 正式價（親飛期間）
+      noRefundPre: 0.240,                            // 非退稅品牌（Darich、M me eme）預購倍率
+      lowAdd: 200, lowAddMaxJpy: 10000,                 // 同舊公式：日幣 ¥10,000 以下（含）加 $200
+      lowAddFull: 2080, lowAddZero: 2260,              // 只給代訂保護價用：$200 在 ¥10,000–約 ¥10,870 平滑遞減
+      floorMaxJpy: 10000,                              // 「每件至少賺 $500」只用在 ¥10,000 以下
+      minProfit: 500,        // 每件至少賺 $500（衣服價先扣退稅讓利 5%）
+      refundShare: 0.05,     // 退稅 6.5% 裡讓利 5% 給客人（非退稅品牌不打）
+      liveSave: 50,          // 正式價至少比「基本代訂價」（不含上面的 $30）便宜 $50
+      preSave: 70            // 預購價至少比「基本代訂價」便宜 $70
+    },
+    shipShare: 0.5           // 日本運費：跨網站買 2 件以上，每個網站收 5 成（花結吸收一半）
+  };
 
-  function roundUp10(n) { return Math.ceil(n / 10) * 10; }
-
-  // 2026-11-04 新增(闆娘原話:「代訂的部分我要加上這些規則...要是不是
-  // 這幾個網站的 那就不用加上運費沒關係」)——跟 worker.js 的
-  // DAIDING_FLAT_FEE_RULES_ 完全同一份清單，只套用代訂、連線不受影響。
-  // 第一個選項固定是「不是這幾個網站」，代表不加價（預設選這個）。
-  // 2026-11-04 修正(闆娘原話:「這個放在最後面 然後不要寫不加價 其他
-  // 幾個後面也都不要寫加價內容」)——「不是這幾個網站」這個選項移到最後
-  // 一個(但還是預設選取的那個,只是位置換到最後面),所有選項都不顯示
-  // 金額文字,乾淨地只列網站名稱讓客人選。
   var DEFAULT_SITE_CODE = '';
   var SITES = [
-    { code: 'palcloset', name: 'Pal Closet', fee: 170 },
-    { code: 'zozotown', name: 'Zozotown', fee: 120 },
-    { code: 'snidel', name: 'Snidel／Lily Brown／USAGI online', fee: 120 },
-    { code: 'evelyn', name: 'evelyn／Án MILLE', fee: 150 },
-    { code: 'rojita', name: 'Rojita', fee: 150 },
-    { code: 'petal', name: 'PETAL ONLINE（COCO DEAL／LILLIAN CARAT）', fee: 70 },
-    { code: 'runway', name: 'RUNWAY channel', fee: 70 },
-    { code: DEFAULT_SITE_CODE, name: '不是這幾個網站', fee: 0,
-      note: '可能會再加日本境內運費（約 NT$50～180，依網站而定），小幫手確認後會再跟您報最終價格 🙏' }
+    { code: 'snidel', domains: ['usagi-online.com'], name: 'SNIDEL／Lily Brown／CELFORD／FRAY I.D', ship: 320 },
+    { code: 'petal', domains: ['petal-online.com'], name: 'COCO DEAL／LILLIAN CARAT', ship: 300 },
+    { code: 'runway', domains: ['runway-webstore.com'], name: 'dazzlin／MERCURYDUO／Resexxy', ship: 330 },
+    { code: 'herlipto', domains: ['herlipto.jp'], name: 'Her lip to', ship: 550 },
+    { code: 'jill', domains: ['mix.tokyo'], name: 'JILL by JILL STUART', ship: 550, free: 11000, freeNT: 2900 },
+    { code: 'majestic', domains: ['store.cityhill.co.jp/majesticlegon'], name: 'MAJESTIC LEGON', ship: 550, free: 7500, freeNT: 2100, cod: 330, rate: 0.215 },
+    { code: 'apstory', domains: ['ap-story.jp'], name: '四千金（Apuweiser-riche 等）', ship: 605, free: 10000, freeNT: 2700 },
+    { code: 'rojita', domains: ['rlab-store.jp'], name: 'ROJITA', ship: 650, free: 10000, freeNT: 2700 },
+    { code: 'mmeeme', domains: ['m-me-eme.com'], name: 'M me eme', ship: 650, free: 20000, freeNT: 5000, noRefund: true },
+    { code: 'eimy', domains: ['eimyistoire.com'], name: 'eimy istoire', ship: 660 },
+    { code: 'darich', domains: ['darich.shop'], name: 'Darich', ship: 660, free: 20000, freeNT: 5000, noRefund: true },
+    { code: 'evelyn', domains: ['evelyn.tokyo.jp'], name: 'evelyn', ship: 715, free: 16500, freeNT: 4200 },
+    { code: 'anmille', domains: ['anmille.tokyo'], name: 'Án MILLE', ship: 715, free: 16500, freeNT: 4200 }, // 跟 evelyn 是分開的購物車
+    { code: 'polaura', domains: ['polaura.store'], name: 'poláura', ship: 0, noLian: true }, // 花結是高級會員，免運,
+    { code: 'rienda', domains: ['ec-store.net/sws/r/rSRIENDA'], name: 'rienda', ship: 220 },
+    { code: 'palcloset', domains: ['palcloset.jp'], name: 'Chico／NICE CLAUP', ship: 550, cod: 330, rate: 0.215 }, // 境內運費約 NT$120 ≈ ¥550,
+    { code: 'grl', domains: ['grail.bz'], name: 'GRL', ship: 0, noLian: true }, // 全館免運；只有代訂、沒有連線
+    { code: 'zozotown', domains: ['zozo.jp'], name: 'Zozotown', ship: 330, cod: 330, rate: 0.215, noLian: true }, // 只有代訂
+    { code: DEFAULT_SITE_CODE, domains: [], name: '其他網站／不確定', ship: 660,
+      note: '會先用一般運費估算，闆娘確認後再跟您確認最終價格 🙏' }
   ];
-  siteOpts.innerHTML = SITES.map(function (s) {
-    var isDefault = s.code === DEFAULT_SITE_CODE;
-    return '<label class="site-opt' + (isDefault ? ' selected' : '') + '" data-code="' + s.code + '">' +
-      '<input type="radio" name="site" value="' + s.code + '"' + (isDefault ? ' checked' : '') + ' />' +
-      '<span class="name">' + s.name + (s.note ? '<span class="note">' + s.note + '</span>' : '') + '</span>' +
-      '</label>';
-  }).join('');
-
-  function selectedSite() {
-    var code = (siteOpts.querySelector('input[name="site"]:checked') || {}).value || '';
-    return SITES.filter(function (s) { return s.code === code; })[0] || SITES[0];
-  }
-
-  // 跟 LINE 機器人完全同一套公式(worker.js 的 daiDingSuggestedPrice_ /
-  // lianxianSuggestedPrice_ / isShoeOrBagItem_ / daiDingFlatFee_)，兩邊
-  // 算出來的數字才會一致。
-  function daidingPrice(jpy, isShoe, flatFee) {
-    if (!jpy) return 0;
-    if (isShoe) return roundUp10(jpy * 0.25 + flatFee);
-    var price = Math.round(jpy * 0.245);
-    if (jpy < 10000) price += 200;
-    return roundUp10(price + flatFee);
-  }
-  function lianxianPrice(jpy, isShoe) {
-    if (!jpy) return 0;
-    if (isShoe) return roundUp10(jpy * 0.25);
-    var price = Math.round(jpy * 0.238);
-    if (jpy < 10000) price += 200;
-    return roundUp10(price);
-  }
+  // 先四捨五入到小數兩位，避免浮點誤差多進位十元
+  function roundUp10(n) { return Math.ceil(Math.round(n * 100) / 100 / 10) * 10; }
   function money(n) { return '$' + n.toLocaleString('en-US'); }
+  function interp(x, pts) {
+    if (x <= pts[0][0]) return pts[0][1];
+    for (var i = 1; i < pts.length; i++) {
+      if (x <= pts[i][0]) {
+        var x0 = pts[i - 1][0], y0 = pts[i - 1][1], x1 = pts[i][0], y1 = pts[i][1];
+        return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+      }
+    }
+    return pts[pts.length - 1][1];
+  }
 
-  // 2026-11-04 修正(闆娘原話:「是鞋子或包包嗎的那個選項改成需給我們
-  // 報價」)——鞋子/包包這個開關原本是「打勾就用 ×0.25 自動算」，改成
-  // 打勾就不自動算了，直接告訴客人這類需要我們人工報價，不要給一個
-  // 可能不準的數字；順便把「商品來源網站」那段也隱藏起來（反正不會
-  // 用到，不是鞋子/包包的運費加價規則）。
-  var siteSection = document.getElementById('siteSection');
+  // 代訂價（不含日本運費）：取「日幣×匯率＋$400」和「日幣×倍率」較高者。
+  // 貨到付款網站匯率 0.215，倍率等比例放大。
+  // noBump = true 時算「基本代訂價」（連線比價用，不含 ¥10,000 以下的 $30）
+  function daidingPrice(jpy, isCoat, site, noBump) {
+    if (!jpy) return 0;
+    var r = site.rate || CONFIG.rate;
+    var nt = jpy * CONFIG.rate;
+    var f = CONFIG.flight;
+    var liveRaw = jpy * interp(nt, f.liveCurve) + f.lowAdd * Math.min(1, Math.max(0, (f.lowAddZero - nt) / (f.lowAddZero - f.lowAddFull)));
+    var price = Math.max(jpy * r + CONFIG.lowAdd, jpy * interp(nt, CONFIG.daiCurve) * r / CONFIG.rate,
+      nt <= f.lowAddZero ? liveRaw + CONFIG.daiOverLive : 0);
+    var bump = noBump ? 0 : CONFIG.daiBump * Math.min(1, Math.max(0, (CONFIG.bumpZeroNT - nt) / (CONFIG.bumpZeroNT - CONFIG.bumpFullNT)));
+    return roundUp10(price + bump + (isCoat ? CONFIG.coatExtra : 0));
+  }
+
+  // 日本運費（每個品牌、每張訂單收一次）：
+  //   整張訂單只買 1 件 → 收全額；跨網站買 2 件以上 → 每個網站收 5 成；
+  //   同品牌買 2 件以上，或同品牌已達日本免運門檻 → 這個品牌不收。代付手續費算在運費裡。
+  // 購物車／機器人要依「品牌合計」計算；報價機只報一件，所以列出三種情況。
+  // 有免運門檻的網站（freeNT）：同網站代訂價合計滿 freeNT 台幣免運費（代付手續費照收），不適用 2 件免運。
+  // 沒有免運門檻的網站：同網站 2 件以上免收。要收時：整單 1 件全額、整單 2 件以上收 5 折。
+  function shipFee(site, brandNT, brandCount, orderCount) {
+    var r = site.rate || CONFIG.rate;
+    if (!site.freeNT && brandCount >= 2) return 0;
+    var yen = site.freeNT && brandNT >= site.freeNT ? 0 : site.ship + (site.cod || 0); // 滿門檻全免（含手續費）
+    if (!yen) return 0;
+    return roundUp10(yen * r * (orderCount >= 2 ? CONFIG.shipShare : 1));
+  }
+
+  // 今天在親飛的哪個階段：'pre' 預購、'live' 連線中、'' 不在親飛期間
+  function todayStr() {
+    var d = new Date(Date.now() + 8 * 3600 * 1000); // 台灣時間
+    return d.toISOString().slice(0, 10);
+  }
+  function flightStage() {
+    var f = CONFIG.flight, today = todayStr();
+    if (today >= f.start && today <= f.end) return 'live';
+    if (today >= f.preorderStart && today < f.start) return 'pre';
+    return '';
+  }
+  // 連線價：日幣 × 倍率 ＋ 低價加 $200（平滑減少），且每件至少賺 $500，
+  // 但正式價至少比基本代訂價便宜 $50、預購價便宜 $70。stage = 'pre' 預購價、'live' 正式價。
+  function lianxianPrice(jpy, baseDai, site, stage) {
+    var f = CONFIG.flight, nt = jpy * CONFIG.rate, noRef = site && site.noRefund;
+    var m = stage === 'pre' ? (noRef ? f.noRefundPre : interp(nt, f.preCurve)) : interp(nt, f.liveCurve);
+    var add = jpy <= f.lowAddMaxJpy ? f.lowAdd : 0;
+    var floor = jpy <= f.floorMaxJpy ? nt * (noRef ? 1 : 1 - f.refundShare) + f.minProfit : 0;
+    return Math.min(roundUp10(Math.max(jpy * m + add, floor)), baseDai - (stage === 'pre' ? f.preSave : f.liveSave));
+  }
+
+
+  // ───── 畫面 ─────
+  var LINE_ID = '@282thlwt';  // 花結官方 LINE
+  var $ = function (id) { return document.getElementById(id); };
+  var jpyInput = $('jpyInput'), siteSel = $('siteSel'), coatToggle = $('coatToggle'), shoeToggle = $('shoeToggle');
+  var state = { kind: 'dai', qty: 1, link: '' };
+
+  siteSel.innerHTML = SITES.map(function (s) { return '<option value="' + s.code + '">' + s.name + '</option>'; }).join('');
+  siteSel.value = DEFAULT_SITE_CODE;
+  function selectedSite() {
+    return SITES.filter(function (s) { return s.code === siteSel.value; })[0] || SITES[SITES.length - 1];
+  }
+  // 網址 → 網站（LINE 機器人轉過來時會帶 ?u=商品連結）
+  function siteByUrl(url) {
+    var u; try { u = new URL(url); } catch (e) { return null; }
+    var host = u.hostname.toLowerCase(), path = u.pathname.toLowerCase();
+    for (var i = 0; i < SITES.length; i++) {
+      var ds = SITES[i].domains || [];
+      for (var j = 0; j < ds.length; j++) {
+        var parts = ds[j].split('/'), dh = parts[0], prefix = parts.length > 1 ? '/' + parts.slice(1).join('/').toLowerCase() : '';
+        if ((host === dh || host.slice(-dh.length - 1) === '.' + dh) && (!prefix || path.indexOf(prefix) === 0)) return SITES[i];
+      }
+    }
+    return null;
+  }
+  (function readParams() {
+    var q = new URLSearchParams(location.search);
+    var u = q.get('u'), j = q.get('jpy');
+    if (u) {
+      state.link = u;
+      var s = siteByUrl(u);
+      if (s) siteSel.value = s.code;
+      var host = ''; try { host = new URL(u).hostname.replace(/^www\./, ''); } catch (e) {}
+      $('linkText').textContent = host ? host + '（已收到您的商品連結）' : '已收到您的商品連結';
+      $('linkChip').hidden = false;
+    }
+    if (j && /^\d+$/.test(j)) jpyInput.value = j;
+  })();
+
+  function jpyVal() { return Number(String(jpyInput.value).replace(/[^\d]/g, '')) || 0; }
+
   function render() {
-    var jpy = Number(jpyInput.value);
-    var isShoe = shoeToggle.checked;
-    siteSection.hidden = isShoe;
+    var jpy = jpyVal(), site = selectedSite(), isShoe = shoeToggle.checked;
+    var stage = flightStage(), canLian = !!stage && !site.noLian && !isShoe;
+    $('siteNote').hidden = !site.note; $('siteNote').textContent = site.note || '';
+    $('kindSeg').hidden = !canLian;
+    if (!canLian) state.kind = 'dai';
+    document.querySelectorAll('#kindSeg button').forEach(function (b) { b.classList.toggle('on', b.dataset.k === state.kind); });
+    var rw = $('resultsWrap');
     if (isShoe) {
-      resultsWrap.innerHTML = '<div class="empty-note">鞋子／包包類需要我們幫您另外報價 🙏<br>請直接在 LINE 聊天室留言商品連結或照片給我們就可以囉 🎀</div>';
-      return;
+      rw.innerHTML = '<div class="empty-note">鞋子／包包由闆娘另外報價 🙏<br>填好顏色、尺寸後按綠色按鈕傳給我們</div>';
+      $('orderCard').hidden = false; $('sendBtn').textContent = '📩 傳給花結詢價'; updateSend(); return;
     }
-    if (!jpy || jpy <= 0) {
-      resultsWrap.innerHTML = '<div class="empty-note">輸入價格後，代訂／連線報價會出現在這裡 🎀</div>';
-      return;
+    $('sendBtn').textContent = '📩 傳給花結下單';
+    if (!jpy) { rw.innerHTML = '<div class="empty-note">輸入價格後，報價會出現在這裡 🎀</div>'; $('orderCard').hidden = true; return; }
+    var dai = daidingPrice(jpy, coatToggle.checked, site);
+    var s1 = shipFee(site, dai, 1, 1);
+    var rule = site.freeNT ? '滿 ' + money(site.freeNT) + ' 免日本運費' : '同網站 2 件免日本運費';
+    var html = '<div class="results"><div class="result-card daiding"><div class="tag">代訂價格</div>' +
+      '<div class="amount">' + money(dai) + '</div><div class="sub">日幣 ¥' + jpy.toLocaleString('en-US') + '・含國際運費、不用二補</div></div>' +
+      '<div class="ship-note">🚚 ' + (!s1 ? (site.freeNT && (site.ship || site.cod) ? '已滿 ' + money(site.freeNT) + '，' : '') + '免日本運費'
+        : '日本運費 <b>' + money(s1) + '</b>｜' + rule + '｜搭其他品牌日本運費半價') + '</div>';
+    if (canLian) {
+      var lian = lianxianPrice(jpy, daidingPrice(jpy, coatToggle.checked, site, true), site, stage);
+      html += '<div class="result-card lianxian"><div class="tag">' + (stage === 'pre' ? '親飛預購價' : '親飛連線價') +
+        '<span class="badge">省 ' + money(dai - lian) + '</span></div><div class="amount">' + money(lian) + '</div><div class="sub">闆娘在日本現場買，不另收日本運費</div></div>';
+    } else if (!stage && !site.noLian) {
+      html += '<div class="flight-note">✈️ 下次闆娘親飛 ' + CONFIG.flight.label + '，' +
+        CONFIG.flight.preorderStart.slice(5).replace('-', '/').replace(/^0/, '') + ' 開放預購，親飛價更便宜</div>';
     }
-    var site = selectedSite();
-    var dai = daidingPrice(jpy, false, site.fee);
-    var lian = lianxianPrice(jpy, false);
-    // 2026-11-04 修正(闆娘原話:「不要藏在卡片裡面!!這件事是我們闆娘自己
-    // 知道就好了 但是那個報價小工具要讓客人選擇是否有這些網頁」)——
-    // 客人要能選網站(選了才會套用正確的代訂加價),但加價這件事本身、
-    // 加了多少錢,完全不給客人看到,連結果卡片這裡也不提一個字,只顯示
-    // 日幣原價,跟連線那張卡片的副標格式保持一致。
-    resultsWrap.innerHTML =
-      '<div class="results">' +
-        '<div class="result-card daiding">' +
-          '<div><div class="tag">代訂價格</div><div class="amount">' + money(dai) + '</div><div class="sub">日幣 ¥' + jpy.toLocaleString('en-US') + '</div></div>' +
-          '<button class="copy-btn" data-copy="代訂 ' + money(dai) + '">複製</button>' +
-        '</div>' +
-        '<div class="result-card lianxian">' +
-          '<div><div class="tag">連線價格</div><div class="amount">' + money(lian) + '</div><div class="sub">日幣 ¥' + jpy.toLocaleString('en-US') + '</div></div>' +
-          '<button class="copy-btn" data-copy="連線 ' + money(lian) + '">複製</button>' +
-        '</div>' +
-      '</div>';
+    $('resultsWrap').innerHTML = html + '</div>';
+    $('orderCard').hidden = false;
+    updateSend();
   }
 
-  jpyInput.addEventListener('input', render);
-  shoeToggle.addEventListener('change', render);
-  siteOpts.addEventListener('change', function () {
-    siteOpts.querySelectorAll('.site-opt').forEach(function (el) {
-      el.classList.toggle('selected', el.querySelector('input').checked);
-    });
-    render();
-  });
-
-  var toastTimer = null;
-  function showToast(text) {
-    toastEl.textContent = text;
-    toastEl.classList.add('show');
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { toastEl.classList.remove('show'); }, 1600);
+  // 傳給花結的訊息（LINE 機器人依「【花結下單】」開頭與「欄位：值」讀取）
+  function orderText() {
+    var jpy = jpyVal(), site = selectedSite(), isShoe = shoeToggle.checked, coat = coatToggle.checked;
+    var lines = [isShoe ? '【花結詢價】' : '【花結下單】'];
+    lines.push('網站：' + site.name);
+    if (state.link) lines.push('連結：' + state.link);
+    if (jpy) lines.push('日幣：¥' + jpy.toLocaleString('en-US') + (coat ? '（外套）' : '') + (isShoe ? '（鞋包）' : ''));
+    if (!isShoe && jpy) {
+      var stage = flightStage(), dai = daidingPrice(jpy, coat, site);
+      if (state.kind === 'lian' && stage && !site.noLian) {
+        lines.push('報價：連線 ' + money(lianxianPrice(jpy, daidingPrice(jpy, coat, site, true), site, stage)) + (stage === 'pre' ? '（預購）' : ''));
+      } else {
+        var s1 = shipFee(site, dai, 1, 1);
+        lines.push('報價：代訂 ' + money(dai) + (s1 ? '＋日本運費 ' + money(s1) : ''));
+      }
+    }
+    lines.push('顏色：' + ($('colorIn').value.trim() || '（未填）'));
+    lines.push('尺寸：' + ($('sizeIn').value.trim() || '（未填）'));
+    lines.push('數量：' + state.qty);
+    return lines.join('\n');
+  }
+  function updateSend() {
+    $('sendBtn').href = 'https://line.me/R/oaMessage/' + encodeURIComponent(LINE_ID) + '/?' + encodeURIComponent(orderText());
   }
 
-  resultsWrap.addEventListener('click', function (e) {
-    var btn = e.target.closest('.copy-btn');
-    if (!btn) return;
-    var text = btn.getAttribute('data-copy');
-    try {
-      navigator.clipboard.writeText(text).then(function () {
-        showToast('已複製：' + text);
-      }).catch(function () {
-        showToast('複製失敗，請手動選取文字');
-      });
-    } catch (err) {
-      showToast('複製失敗，請手動選取文字');
-    }
+  jpyInput.addEventListener('input', function () {
+    var v = jpyInput.value.replace(/[^\d]/g, ''); if (v !== jpyInput.value) jpyInput.value = v; render();
   });
-
+  [siteSel, coatToggle, shoeToggle].forEach(function (el) { el.addEventListener('change', render); });
+  ['colorIn', 'sizeIn'].forEach(function (id) { $(id).addEventListener('input', updateSend); });
+  $('kindSeg').addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; state.kind = b.dataset.k; render(); });
+  $('qMinus').onclick = function () { state.qty = Math.max(1, state.qty - 1); $('qty').textContent = state.qty; updateSend(); };
+  $('qPlus').onclick = function () { state.qty = Math.min(9, state.qty + 1); $('qty').textContent = state.qty; updateSend(); };
+  $('sendBtn').addEventListener('click', function (e) {
+    if (!shoeToggle.checked && !jpyVal()) { e.preventDefault(); jpyInput.focus(); }
+  });
   render();
 </script>
