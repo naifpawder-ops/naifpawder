@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>櫃位照片修圖</title>
-<meta name="claude:search" content="A batch photo and video touch-up tool for shop display photos. Drop in several folders at once, one per shop counter, see every counter’s photos grouped on one page and straighten, zoom and crop each photo right in the overview with two-finger gestures and corner handles, apply one of two fixed colour styles to all photos at once (with an optional settings drawer to tune each style), straighten and crop single photos, and trim each counter’s short videos right in the overview, then watch them joined into one clip per counter. Works like a light Lightroom-style batch editor with before/after comparison.">
+<meta name="claude:search" content="A batch photo and video touch-up tool for shop display photos. Drop in several folders at once, one per shop counter, see every counter’s photos grouped on one page and straighten, zoom and crop each photo right in the overview with two-finger gestures and corner handles, apply one of two fixed colour styles, sharpen blurry videos with a slider, to all photos at once (with an optional settings drawer to tune each style), straighten and crop single photos, and trim each counter’s short videos right in the overview, then watch them joined into one clip per counter. Works like a light Lightroom-style batch editor with before/after comparison.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -195,6 +195,9 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
       <p class="hint">改這裡，所有用這個風格的照片會一起變。</p>
       <div class="row"><button id="bpreset">恢復這個風格的預設值</button></div>
     </details>
+    <h2 style="margin-top:22px">影片清晰度</h2>
+    <p class="hint">影片拍得有點糊時往右拉。只加強邊緣，不會用 AI 補細節，衣服上的字不會跑掉。套用到這次所有影片。</p>
+    <div class="sl"><label for="vsh">銳利度</label><output id="vsho">0</output><input type="range" id="vsh" min="0" max="100" value="0"></div>
   </aside>
 </main>
 
@@ -345,7 +348,13 @@ function render(it,out,max,o={}){
   x.setTransform(sc,0,0,sc,-cr.x*W*sc,-cr.y*H*sc);
   x.translate(W/2,H/2);x.rotate(th);x.scale(z,z);x.drawImage(src,-W/2,-H/2);
   x.setTransform(1,0,0,1,0,0);
-  if(!o.raw)applyAdj(x,out.width,out.height,eff(it));
+  if(!o.raw){applyAdj(x,out.width,out.height,eff(it));if(it.type=='vid'&&VS>0)sharpen(x,out.width,out.height,VS/100)}
+}
+let VS=0;try{VS=+localStorage.getItem('hj-photo-vsharp')||0}catch(_){}
+function sharpen(x,w,h,a){
+  if(w<3||h<3)return;const d=x.getImageData(0,0,w,h),p=d.data,o=new Uint8ClampedArray(p),k=a*1.6,W4=w*4;
+  for(let y=1;y<h-1;y++)for(let xx=1;xx<w-1;xx++){const i=(y*w+xx)*4;for(let c=0;c<3;c++){const v=o[i+c];p[i+c]=v+k*(v-(o[i-4+c]+o[i+4+c]+o[i-W4+c]+o[i+W4+c])/4)}}
+  x.putImageData(d,0,0);
 }
 function applyAdj(x,w,h,a){
   if(!Object.values(a).some(v=>v))return;
@@ -438,13 +447,13 @@ function syncPanel(){
 let pend=new Set(),raf=0;
 function queue(k){pend.add(k);if(!raf)raf=requestAnimationFrame(()=>{raf=0;const p=[...pend];pend.clear();p.forEach(k=>k<0?drawEd():refreshCard(k))})}
 const bin={};
-const state=()=>JSON.stringify({P,g:groups,o:items.map(i=>i.id),i:Object.fromEntries(items.map(i=>[i.id,[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl,i.g,i.join]]))});
+const state=()=>JSON.stringify({P,VS,g:groups,o:items.map(i=>i.id),i:Object.fromEntries(items.map(i=>[i.id,[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl,i.g,i.join]]))});
 function snap(){undo.push(state());if(undo.length>80)undo.shift();redo=[]}
 function applyState(s){
   const u=JSON.parse(s),curId=cur>=0?items[cur].id:null;P=u.P;saveP();
   items.forEach(i=>bin[i.id]=i);
   items=u.o.map(id=>bin[id]).filter(Boolean);items.forEach(i=>delete bin[i.id]);
-  if(u.g)groups=[...u.g];
+  if(u.g)groups=[...u.g];if(u.VS!=null){VS=u.VS;$('vsh').value=VS;$('vsho').textContent=VS}
   items.forEach(i=>{const v=u.i[i.id];if(v){[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl]=v;if(v[8])i.g=v[8];if(v.length>9){if(v[9]===false)i.join=false;else delete i.join}if(i.hd==null)delete i.hd;if(i.tl==null)delete i.tl}});
   drawGrid();syncPanel();
   if(curId){cur=items.findIndex(i=>i.id===curId);if(cur>=0){syncEd();drawEd()}else{stopPlay();$('ed').hidden=true;document.body.style.overflow=''}}
@@ -493,6 +502,8 @@ $('grid').addEventListener('change',e=>{
   const it=items[+e.target.closest('.card').dataset.k];snap();if(e.target.checked)delete it.join;else it.join=false;drawGrid();
   toast(e.target.checked?'這支會跟同櫃其他打勾的影片接成一支':'這支會單獨存成一個影片',2500);
 });
+$('vsh').value=VS;$('vsho').textContent=VS;
+$('vsh').oninput=e=>{VS=+e.target.value;$('vsho').textContent=VS;try{localStorage.setItem('hj-photo-vsharp',VS)}catch(_){}items.forEach((it,k)=>{if(it.type=='vid')queue(k)});if(cur>=0&&items[cur].type=='vid')queue(-1)};
 $('bview').onclick=()=>{big=!big;try{localStorage.setItem('hj-photo-big',big?'1':'0')}catch(_){}drawGrid()};
 try{if(localStorage.getItem('hj-photo-big')==='0')big=false}catch(_){}
 $('grid').addEventListener('change',e=>{if(e.target.matches('.gh input')){const gi=+e.target.dataset.g,old=groups[gi],nw=e.target.value.trim()||old;if(groups.includes(nw)&&nw!==old){e.target.value=old;toast('已經有同名的櫃位');return}groups[gi]=nw;items.forEach(i=>{if(i.g===old)i.g=nw});e.target.value=nw}});
@@ -857,12 +868,12 @@ async function exportPhoto(it){
   const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.92));c.width=c.height=0;if(src.close)src.close();
   return new File([blob],`${safe(it.g)}_${it.name.replace(/\.[^.]+$/,'')}.jpg`,{type:'image/jpeg'});
 }
-const FS=`precision highp float;uniform sampler2D tex;uniform vec2 O,S;uniform vec4 place,crop;uniform float th,z,e,sh,k,sa,on;uniform vec3 wb;
+const FS=`precision highp float;uniform sampler2D tex;uniform vec2 O,S;uniform vec4 place,crop;uniform float th,z,e,sh,k,sa,on,shp;uniform vec3 wb;
 float tone(float c){c*=e;float u=min(c,1.);c+=sh*1.1*u*(1.-u)*(1.-u);if(c>.8)c=.8+.2*(1.-exp(-(c-.8)/.2));return clamp((c-.5)*k+.5,0.,1.);}
 void main(){vec2 p=vec2(gl_FragCoord.x,O.y-gl_FragCoord.y),q=(p-place.xy)/place.zw;
 if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
 vec2 d=((crop.xy+q*crop.zw)*S-S*.5)/z;float c=cos(th),s=sin(th);vec2 uv=(vec2(d.x*c+d.y*s,-d.x*s+d.y*c)+S*.5)/S;
-vec3 col=texture2D(tex,uv).rgb;if(on<.5){gl_FragColor=vec4(col,1.);return;}
+vec3 col=texture2D(tex,uv).rgb;if(shp>0.){vec2 t=1./S;vec3 bl=(texture2D(tex,uv+vec2(t.x,0.)).rgb+texture2D(tex,uv-vec2(t.x,0.)).rgb+texture2D(tex,uv+vec2(0.,t.y)).rgb+texture2D(tex,uv-vec2(0.,t.y)).rgb)*.25;col=clamp(col+shp*1.6*(col-bl),0.,1.);}if(on<.5){gl_FragColor=vec4(col,1.);return;}
 col=min(col*wb,1.5647);col=vec3(tone(col.r),tone(col.g),tone(col.b));float l=dot(col,vec3(.299,.587,.114));
 gl_FragColor=vec4(clamp(l+(col-l)*sa,0.,1.),1.);}`;
 function glKit(cv){
@@ -884,7 +895,7 @@ function glKit(cv){
       gl.uniform1f(U('th'),th);gl.uniform1f(U('z'),Math.max((W*cs+H*sn)/W,(W*sn+H*cs)/H));
       gl.uniform3f(U('wb'),(1+.22*t)*(1+.07*m),1-.15*m,(1-.22*t)*(1+.07*m));
       gl.uniform1f(U('e'),2**(a.exp/100*1.2));gl.uniform1f(U('sh'),a.sh/100);gl.uniform1f(U('k'),1+a.con/100);gl.uniform1f(U('sa'),1+a.sat/100);
-      gl.uniform1f(U('on'),Object.values(a).some(v=>v)?1:0);
+      gl.uniform1f(U('on'),Object.values(a).some(v=>v)?1:0);gl.uniform1f(U('shp'),it.type=='vid'?VS/100:0);
     },
     draw(src){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
   };
