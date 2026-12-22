@@ -399,7 +399,7 @@ function drawGrid(){
   items.forEach(it=>{if(!groups.includes(it.g))groups.push(it.g)});
   $('grid').innerHTML=groups.map((g,gi)=>{
     const ks=items.map((it,k)=>it.g===g?k:-1).filter(k=>k>=0);
-    return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n" data-gs="${gi}">${ks.length} 個檔案${gSum(g)}</span><span class="sp"></span>${gVids(g).length?`<button data-act="pv" data-g="${gi}">▶ 看接好的影片</button>`:''}<button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button></div>`+
+    return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n" data-gs="${gi}">${ks.length} 個檔案${gSum(g)}</span><span class="sp"></span>${gVids(g).length?`<button data-act="pv" data-g="${gi}">▶ 看接好的影片</button>`:''}<button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button><button data-act="delg" data-g="${gi}">刪除這櫃</button></div>`+
       (ks.length?`<div class="cards">${ks.map(k=>{const it=items[k];return `<div class="card${it.sel?' on':''}" data-k="${k}"><div class="stg"><canvas></canvas><div class="fr hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i><i data-c="4"></i><i data-c="5"></i><i data-c="6"></i><i data-c="7"></i></div></div><div class="rrow"><span>角度</span><input type="range" class="rotr" min="-20" max="20" step="0.1" value="${it.rot}" aria-label="${esc(it.name)} 旋轉角度"><output>${(+it.rot).toFixed(1)}°</output><button data-act="rot0">歸零</button></div>${it.type=='vid'?`<div class="mtl" data-k="${k}"></div>`:''}<button class="opn">${it.type=='vid'?'剪片':'放大'}</button><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`}).join('')}</div>`:`<div class="empty">還沒有照片，按「＋ 加照片」從相簿或資料夾挑</div>`)+`</section>`;
   }).join('');
   if(!groups.length)$('grid').innerHTML='<div class="empty" style="padding:48px 20px;line-height:1.8"><b style="font-size:18px;color:var(--ink)">還沒有照片</b><br>電腦：把 10 個櫃位的資料夾一次拖進這頁，一個資料夾＝一櫃<br>手機：按上面「＋ 新增櫃位」，再按「＋ 加照片」從相簿挑</div>';
@@ -430,15 +430,17 @@ function syncPanel(){
 
 let pend=new Set(),raf=0;
 function queue(k){pend.add(k);if(!raf)raf=requestAnimationFrame(()=>{raf=0;const p=[...pend];pend.clear();p.forEach(k=>k<0?drawEd():refreshCard(k))})}
-const state=()=>JSON.stringify({P,o:items.map(i=>i.id),i:Object.fromEntries(items.map(i=>[i.id,[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl]]))});
+const bin={};
+const state=()=>JSON.stringify({P,g:groups,o:items.map(i=>i.id),i:Object.fromEntries(items.map(i=>[i.id,[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl,i.g]]))});
 function snap(){undo.push(state());if(undo.length>80)undo.shift();redo=[]}
 function applyState(s){
   const u=JSON.parse(s),curId=cur>=0?items[cur].id:null;P=u.P;saveP();
-  const by=Object.fromEntries(items.map(i=>[i.id,i]));
-  items=[...u.o.map(id=>by[id]).filter(Boolean),...items.filter(i=>!u.o.includes(i.id))];
-  items.forEach(i=>{const v=u.i[i.id];if(v){[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl]=v;if(i.hd==null)delete i.hd;if(i.tl==null)delete i.tl}});
+  items.forEach(i=>bin[i.id]=i);
+  items=u.o.map(id=>bin[id]).filter(Boolean);items.forEach(i=>delete bin[i.id]);
+  if(u.g)groups=[...u.g];
+  items.forEach(i=>{const v=u.i[i.id];if(v){[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl]=v;if(v[8])i.g=v[8];if(i.hd==null)delete i.hd;if(i.tl==null)delete i.tl}});
   drawGrid();syncPanel();
-  if(curId){cur=items.findIndex(i=>i.id===curId);syncEd();drawEd()}
+  if(curId){cur=items.findIndex(i=>i.id===curId);if(cur>=0){syncEd();drawEd()}else{stopPlay();$('ed').hidden=true;document.body.style.overflow=''}}
 }
 function doUndo(){const s=undo.pop();if(!s){toast('沒有可以復原的了');return}redo.push(state());applyState(s);toast('已復原',1200)}
 function doRedo(){const s=redo.pop();if(!s){toast('沒有可以重做的了');return}undo.push(state());applyState(s);toast('已重做',1200)}
@@ -459,6 +461,10 @@ $('grid').onclick=e=>{
   if(act&&act.dataset.act=='pv'){openPv(groups[+act.dataset.g]);return}
   if(act){const g=groups[+act.dataset.g];
     if(act.dataset.act=='selg'){const all=items.filter(i=>i.g===g);const on=!all.every(i=>i.sel);all.forEach(i=>i.sel=on);items.forEach((_,k)=>refreshCard(k));syncPanel()}
+    else if(act.dataset.act=='delg'){
+      if(!act.dataset.armed){act.dataset.armed=1;act.textContent='再按一次確定刪除';act.classList.add('pri');setTimeout(()=>{if(act.isConnected){delete act.dataset.armed;act.textContent='刪除這櫃';act.classList.remove('pri')}},3000);return}
+      snap();items.filter(i=>i.g===g).forEach(i=>{i.sel=false;bin[i.id]=i});items=items.filter(i=>i.g!==g);groups=groups.filter(x=>x!==g);
+      drawGrid();syncPanel();toast(`已刪除「${g}」，按「復原」可以救回來`,4000)}
     else{tgtG=g;$('f3').click()}
     return}
   const card=e.target.closest('.card');if(!card)return;const k=+card.dataset.k;
@@ -478,7 +484,7 @@ $('grid').addEventListener('change',e=>{
 $('bview').onclick=()=>{big=!big;try{localStorage.setItem('hj-photo-big',big?'1':'0')}catch(_){}drawGrid()};
 try{if(localStorage.getItem('hj-photo-big')==='0')big=false}catch(_){}
 $('grid').addEventListener('change',e=>{if(e.target.matches('.gh input')){const gi=+e.target.dataset.g,old=groups[gi],nw=e.target.value.trim()||old;if(groups.includes(nw)&&nw!==old){e.target.value=old;toast('已經有同名的櫃位');return}groups[gi]=nw;items.forEach(i=>{if(i.g===old)i.g=nw});e.target.value=nw}});
-$('bnew').onclick=()=>{if(sample)clearSample();let n=groups.length+1;while(groups.includes('櫃位 '+n))n++;groups.push('櫃位 '+n);drawGrid();const ins=$('grid').querySelectorAll('.gh input');const last=ins[ins.length-1];last.scrollIntoView({block:'center'});last.select()};
+$('bnew').onclick=()=>{if(sample)clearSample();snap();let n=groups.length+1;while(groups.includes('櫃位 '+n))n++;groups.push('櫃位 '+n);drawGrid();const ins=$('grid').querySelectorAll('.gh input');const last=ins[ins.length-1];last.scrollIntoView({block:'center'});last.select()};
 $('f3').onchange=e=>{addFiles([...e.target.files].map(f=>({f,g:tgtG})));e.target.value=''};
 if(!('webkitdirectory' in document.createElement('input'))||/iPhone|iPad|Android/i.test(navigator.userAgent))$('lf2').hidden=true;
 $('ball').onclick=()=>{items.forEach(i=>i.sel=true);items.forEach((_,k)=>refreshCard(k));syncPanel()};
@@ -786,7 +792,7 @@ async function addFiles(fs){
   fs=fs.filter(({f})=>/^(image|video)\//.test(f.type)||/\.(heic|mov|mp4|m4v)$/i.test(f.name)).sort((a,b)=>a.g.localeCompare(b.g,undefined,{numeric:true})||a.f.name.localeCompare(b.f.name,undefined,{numeric:true}));
   if(!fs.length){toast('沒有找到照片或影片');return}
   if(sample)clearSample();
-  let bad=0;
+  snap();let bad=0;
   for(const [i,{f,g}] of fs.entries()){
     toast(`讀取中… ${i+1} / ${fs.length}`,60000);
     try{const it=await(isVid(f)?loadVid(f):loadImg(f));it.g=g;items.push(it)}catch(_){bad++}
