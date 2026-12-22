@@ -95,6 +95,10 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size
 .hd i[data-c="0"]{left:-24px;top:-24px;cursor:nwse-resize}.hd i[data-c="0"]::before{left:20px;top:20px;border-width:4px 0 0 4px}
 .hd i[data-c="1"]{right:-24px;top:-24px;cursor:nesw-resize}.hd i[data-c="1"]::before{right:20px;top:20px;border-width:4px 4px 0 0}
 .hd i[data-c="2"]{left:-24px;bottom:-24px;cursor:nesw-resize}.hd i[data-c="2"]::before{left:20px;bottom:20px;border-width:0 0 4px 4px}
+.hd i[data-c="4"]{left:50%;top:-24px;margin-left:-24px;cursor:ns-resize}.hd i[data-c="4"]::before{left:12px;top:20px;width:24px;height:0;border-width:4px 0 0 0}
+.hd i[data-c="5"]{top:50%;right:-24px;margin-top:-24px;cursor:ew-resize}.hd i[data-c="5"]::before{right:20px;top:12px;width:0;height:24px;border-width:0 4px 0 0}
+.hd i[data-c="6"]{left:50%;bottom:-24px;margin-left:-24px;cursor:ns-resize}.hd i[data-c="6"]::before{left:12px;bottom:20px;width:24px;height:0;border-width:0 0 4px 0}
+.hd i[data-c="7"]{top:50%;left:-24px;margin-top:-24px;cursor:ew-resize}.hd i[data-c="7"]::before{left:20px;top:12px;width:0;height:24px;border-width:0 0 0 4px}
 .hd i[data-c="3"]{right:-24px;bottom:-24px;cursor:nwse-resize}.hd i[data-c="3"]::before{right:20px;bottom:20px;border-width:0 4px 4px 0}
 .gest{position:absolute;left:50%;top:10px;transform:translateX(-50%);background:rgba(0,0,0,.65);color:#fff;font-size:14px;padding:4px 12px;border-radius:99px;pointer-events:none;line-height:1.5;white-space:nowrap;max-width:calc(100% - 20px);overflow:hidden;text-overflow:ellipsis}
 #vbar{width:100%;max-width:960px;display:grid;gap:10px;color:#eee}
@@ -134,7 +138,7 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
 </header>
 <main>
   <section id="gw">
-    <p class="hint" id="bighint">直接在照片上調：兩指轉動＝拉水平、兩指開合＝放大、拖白框四個角＝裁切；點一下照片＝勾選，一指滑動＝捲動頁面。電腦：拖曳移動、觸控板捏合（或 Ctrl＋滾輪）縮放、Shift＋滾輪轉動。</p>
+    <p class="hint" id="bighint">直接在照片上調：兩指轉動＝拉水平、兩指開合＝放大、拖白框的角或邊＝自由裁切；點一下照片＝勾選，一指滑動＝捲動頁面。電腦：拖曳移動、觸控板捏合（或 Ctrl＋滾輪）縮放、Shift＋滾輪轉動。</p>
     <p class="hint" id="smp">下面是畫出來的範例圖。把 10 個櫃位的資料夾一次拖進這頁（每個資料夾自動變成一櫃），或按「新增櫃位」再從手機相簿挑照片。</p>
     <div class="bar">
       <button id="ball">全選</button>
@@ -172,7 +176,7 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
   </div>
   <div class="eb">
     <div class="stage">
-      <div class="cv" id="cv"><canvas id="ec"></canvas><div id="cr" class="hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i></div><span class="gest" id="gest">兩指轉動拉水平・兩指縮放・拖四個角裁切</span></div>
+      <div class="cv" id="cv"><canvas id="ec"></canvas><div id="cr" class="hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i><i data-c="4"></i><i data-c="5"></i><i data-c="6"></i><i data-c="7"></i></div><span class="gest" id="gest">兩指轉動拉水平・兩指縮放・拖四個角裁切</span></div>
       <div id="vbar" hidden>
         <div id="tl"></div>
         <div class="vrow">
@@ -352,7 +356,7 @@ function drawGrid(){
   $('grid').innerHTML=groups.map((g,gi)=>{
     const ks=items.map((it,k)=>it.g===g?k:-1).filter(k=>k>=0);
     return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n">${ks.length} 個檔案</span><span class="sp"></span><button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button></div>`+
-      (ks.length?`<div class="cards">${ks.map(k=>{const it=items[k];return `<div class="card${it.sel?' on':''}" data-k="${k}"><div class="stg"><canvas></canvas><div class="fr hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i></div></div><button class="opn">${it.type=='vid'?'剪片':'放大'}</button><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`}).join('')}</div>`:`<div class="empty">還沒有照片，按「＋ 加照片」從相簿或資料夾挑</div>`)+`</section>`;
+      (ks.length?`<div class="cards">${ks.map(k=>{const it=items[k];return `<div class="card${it.sel?' on':''}" data-k="${k}"><div class="stg"><canvas></canvas><div class="fr hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i><i data-c="4"></i><i data-c="5"></i><i data-c="6"></i><i data-c="7"></i></div></div><button class="opn">${it.type=='vid'?'剪片':'放大'}</button><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`}).join('')}</div>`:`<div class="empty">還沒有照片，按「＋ 加照片」從相簿或資料夾挑</div>`)+`</section>`;
   }).join('');
   $('grid').classList.toggle('big',big);$('bighint').hidden=!big;$('bview').textContent=big?'小圖總覽':'大圖直接調';
   io.disconnect();CS.clear();
@@ -476,13 +480,19 @@ function rotTo(it,deg,W,H){
   const vx=(px*Math.cos(t1)-py*Math.sin(t1))*z1,vy=(px*Math.sin(t1)+py*Math.cos(t1))*z1,k=z1/z0,w=r.w*k,h=r.h*k;
   it.rot=Math.round(deg*10)/10;setCrop(it,{x:(vx+W/2)/W-w/2,y:(vy+H/2)/H-h/2,w,h});
 }
-function cornerStart(S,it,c){const L=S.L,r=crop(it),x0=L.cx+r.x*L.cw,y0=L.cy+r.y*L.ch;return{m:'corner',ax:c&1?x0:x0+r.w*L.cw,ay:c&2?y0:y0+r.h*L.ch}}
+const SIDES=[['l','t'],['r','t'],['l','b'],['r','b'],['t'],['r'],['b'],['l']];
+function cornerStart(S,it,c){const L=S.L,r=crop(it),x0=L.cx+r.x*L.cw,y0=L.cy+r.y*L.ch,x1=x0+r.w*L.cw,y1=y0+r.h*L.ch;return{m:'corner',c,sd:SIDES[c],R:{l:x0,t:y0,r:x1,b:y1},ax:c&1?x0:x1,ay:c&2?y0:y1}}
 function cornerMove(S,it,g,px,py){
-  const L=S.L,x1=cl(px,L.cx,L.cx+L.cw),y1=cl(py,L.cy,L.cy+L.ch);let w=Math.abs(x1-g.ax),h=Math.abs(y1-g.ay);
-  if(aspect){const A=aspect=='o'?L.cw/L.ch:aspect;if(w/h>A)w=h*A;else h=w/A}
-  w=Math.max(w,36);h=Math.max(h,36);
-  const fx=x1>=g.ax?g.ax:g.ax-w,fy=y1>=g.ay?g.ay:g.ay-h;
-  setCrop(it,{x:(fx-L.cx)/L.cw,y:(fy-L.cy)/L.ch,w:w/L.cw,h:h/L.ch});layoutS(S,it,true);
+  const L=S.L,x1=cl(px,L.cx,L.cx+L.cw),y1=cl(py,L.cy,L.cy+L.ch);let l,t,r,b;
+  if(aspect&&S===ES&&g.c<4){
+    let w=Math.abs(x1-g.ax),h=Math.abs(y1-g.ay);const A=aspect=='o'?L.cw/L.ch:aspect;if(w/h>A)w=h*A;else h=w/A;
+    w=Math.max(w,36);h=Math.max(h,36);l=x1>=g.ax?g.ax:g.ax-w;t=y1>=g.ay?g.ay:g.ay-h;r=l+w;b=t+h;
+  }else{
+    ({l,t,r,b}=g.R);const sd=g.sd;
+    if(sd.includes('l'))l=Math.min(x1,r-36);if(sd.includes('r'))r=Math.max(x1,l+36);
+    if(sd.includes('t'))t=Math.min(y1,b-36);if(sd.includes('b'))b=Math.max(y1,t+36);
+  }
+  setCrop(it,{x:(l-L.cx)/L.cw,y:(t-L.cy)/L.ch,w:(r-l)/L.cw,h:(b-t)/L.ch});layoutS(S,it,true);
 }
 const twoOf=(a,b)=>({d:Math.hypot(b[0]-a[0],b[1]-a[1])||1,ang:Math.atan2(b[1]-a[1],b[0]-a[0]),mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2});
 const wrapA=d=>d>180?d-360:d<-180?d+360:d;
