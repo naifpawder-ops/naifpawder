@@ -148,13 +148,17 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size
 #dlg{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:20;padding:16px}
 #dlg>div{background:var(--card);border-radius:14px;padding:24px;max-width:460px;width:100%}
 #dlg h2{font-size:22px;margin-bottom:10px}
-#dlg ul{padding-left:20px;margin:10px 0 18px}
+#dlg>div{max-height:calc(100vh - 32px);overflow:auto}
+.sr{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.sr>div{flex:1;display:grid}
+.sr .st{font-size:14px;color:var(--acc)}
+.sr .st.ok{color:#2f7a3d}
 body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:3px dashed var(--acc);border-radius:16px;background:color-mix(in srgb,var(--bg) 80%,transparent);display:grid;place-items:center;font-size:24px;font-weight:700;color:var(--acc);z-index:40;pointer-events:none}
 </style>
 </head>
 <body>
 <header>
-  <h1>櫃位照片修圖</h1><span class="badge">預覽版</span>
+  <h1>櫃位照片修圖</h1>
   <span class="sp"></span>
   <label class="btn" for="f1">加入檔案<input type="file" id="f1" multiple accept="image/*,video/*"></label>
   <label class="btn" for="f2" id="lf2">加入資料夾（一個資料夾＝一個櫃位）<input type="file" id="f2" webkitdirectory multiple></label>
@@ -236,7 +240,7 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
       </section>
       <section id="vsec" hidden>
         <h2>影片</h2>
-        <label class="ck"><input type="checkbox" id="mute" checked> 拿掉聲音</label>
+        <input type="checkbox" id="mute" checked hidden><p class="hint">存檔時聲音會拿掉。</p>
         <p id="vsum"></p>
         <p class="hint">點時間軸移到要切的地方按「✂ 截斷」，再點不要的那段（會被框起來）按「刪除這段」。存檔時保留的段落會接成一支。</p>
       </section>
@@ -250,11 +254,13 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
   <div id="pvbar"><div id="pvph"></div></div>
 </div>
 <div id="dlg" hidden><div>
-  <h2>正式版會這樣存檔</h2>
-  <ul id="dlgl"></ul>
-  <p class="hint">這是預覽版，先不會真的存檔。你點點看覺得好用，我再做正式版。</p>
-  <div class="row"><button class="pri" id="dlgok">知道了</button></div>
+  <h2>全部存檔</h2>
+  <p class="hint" id="dlgh"></p>
+  <div class="row" id="dlga"></div>
+  <div id="dlgl"></div>
+  <div class="row"><button id="dlgok">關閉</button></div>
 </div></div>
+<div id="vids" style="position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none;overflow:hidden"></div>
 <div id="toast" hidden></div>
 
 <script>
@@ -326,7 +332,7 @@ function srcOf(it,t,thumb){
 
 /* 轉正 + 裁切 + 調色（只動數值，不重畫內容） */
 function render(it,out,max,o={}){
-  const src=srcOf(it,o.t||0,o.thumb),W=src.width,H=src.height;
+  const src=o.src||srcOf(it,o.t||0,o.thumb),W=src.width,H=src.height;
   const th=it.rot*Math.PI/180,cs=Math.abs(Math.cos(th)),sn=Math.abs(Math.sin(th));
   const z=Math.max((W*cs+H*sn)/W,(W*sn+H*cs)/H);
   const cr=(o.full||!it.crop)?{x:0,y:0,w:1,h:1}:it.crop;
@@ -760,7 +766,7 @@ $('pvp').onclick=()=>{PV.on=!PV.on;$('pvp').textContent=PV.on?'暫停':'播放';
 $('pvx').onclick=()=>{if(PV)PV.list.forEach(x=>x.it.el&&x.it.el.pause());PV=null;$('pv').hidden=true;document.body.style.overflow=''};
 
 /* 加入檔案 */
-function loadImg(f){return createImageBitmap(f).then(b=>{const s=Math.min(1,2000/Math.max(b.width,b.height));const c=mkBase((x,w,h)=>x.drawImage(b,0,0,w,h),Math.round(b.width*s),Math.round(b.height*s));b.close&&b.close();return mk({name:f.name,type:'img',base:c})})}
+function loadImg(f){return createImageBitmap(f).then(b=>{const s=Math.min(1,2000/Math.max(b.width,b.height));const c=mkBase((x,w,h)=>x.drawImage(b,0,0,w,h),Math.round(b.width*s),Math.round(b.height*s));b.close&&b.close();return mk({name:f.name,type:'img',base:c,file:f})})}
 function loadVid(f){return new Promise((ok,no)=>{
   const el=document.createElement('video');el.muted=true;el.playsInline=true;el.preload='auto';
   el.onerror=()=>no();
@@ -771,7 +777,7 @@ function loadVid(f){return new Promise((ok,no)=>{
     const it=mk({name:f.name,type:'vid',el,poster,dur:el.duration});it.segs=[{a:0,b:el.duration,keep:true}];
     el.onseeked=()=>{if(it.scrubT!=null)refreshCard(items.indexOf(it));else if(items[cur]===it&&!play)drawEd()};ok(it);
   };
-  el.src=URL.createObjectURL(f);setTimeout(no,20000);
+  el.src=URL.createObjectURL(f);$('vids').appendChild(el);setTimeout(no,20000);
 })}
 function clearSample(){const keep=groups.filter(g=>!items.some(i=>i.g===g)&&/^櫃位 \d+$/.test(g)&&!SG.includes(g));items=[];undo=[];groups=keep;sample=false;$('smp').hidden=true}
 const isVid=f=>f.type.startsWith('video')||/\.(mov|mp4|m4v)$/i.test(f.name);
@@ -804,14 +810,133 @@ addEventListener('drop',async e=>{
   const out=[];await Promise.all(ens.map(en=>walk(en,out)));addFiles(out);
 });
 
-/* 存檔（預覽版只說明） */
-$('bsave').onclick=()=>{
-  const im=items.filter(i=>i.type=='img'),vd=items.filter(i=>i.type=='vid'),ed=items.filter(edited).length;
-  const per=groups.filter(g=>items.some(i=>i.g===g)).map(g=>`「已修好／${g}」${items.filter(i=>i.g===g).length} 個`);
-  $('dlgl').innerHTML=[`共 ${groups.length} 個櫃位，一次全部存，每櫃各一個資料夾：${per.join('、')}`,`照片 ${im.length} 張：用原始尺寸、原畫質輸出`,vd.length?`影片 ${vd.length} 支：每個櫃位的影片剪好後依序接成 1 支（共 ${groups.filter(g=>gVids(g).length).length} 支）、${vd.every(v=>v.mute)?'拿掉聲音':'聲音照你的設定'}`:'',`有調整過的 ${ed} 個，沒動的照原樣複製`,'一次存回手機相簿（電腦上則存進「已修好」資料夾），原檔不會被改到'].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('');
-  $('dlg').hidden=false;$('dlgok').focus();
-};
-$('dlgok').onclick=()=>$('dlg').hidden=true;
+/* 存檔 */
+const MODE=('showDirectoryPicker' in window)?'dir':(matchMedia('(pointer:coarse)').matches&&navigator.canShare)?'share':'zip';
+const SV={};let BUSY=false,wl=null;
+const safe=n=>String(n).replace(/[\\/:*?"<>|]/g,'_').trim()||'未命名';
+const gList=()=>groups.filter(g=>items.some(i=>i.g===g));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function exportPhoto(it){
+  const src=it.file?await createImageBitmap(it.file):it.base,W=src.width,H=src.height,r=crop(it),cw=r.w*W,ch=r.h*H,sc=Math.min(1,Math.sqrt(16e6/(cw*ch)));
+  const c=document.createElement('canvas');render(it,c,Math.max(cw,ch)*sc,{src});
+  const blob=await new Promise(res=>c.toBlob(res,'image/jpeg',.92));c.width=c.height=0;if(src.close)src.close();
+  return new File([blob],`${safe(it.g)}_${it.name.replace(/\.[^.]+$/,'')}.jpg`,{type:'image/jpeg'});
+}
+const FS=`precision highp float;uniform sampler2D tex;uniform vec2 O,S;uniform vec4 place,crop;uniform float th,z,e,sh,k,sa,on;uniform vec3 wb;
+float tone(float c){c*=e;float u=min(c,1.);c+=sh*1.1*u*(1.-u)*(1.-u);if(c>.8)c=.8+.2*(1.-exp(-(c-.8)/.2));return clamp((c-.5)*k+.5,0.,1.);}
+void main(){vec2 p=vec2(gl_FragCoord.x,O.y-gl_FragCoord.y),q=(p-place.xy)/place.zw;
+if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+vec2 d=((crop.xy+q*crop.zw)*S-S*.5)/z;float c=cos(th),s=sin(th);vec2 uv=(vec2(d.x*c+d.y*s,-d.x*s+d.y*c)+S*.5)/S;
+vec3 col=texture2D(tex,uv).rgb;if(on<.5){gl_FragColor=vec4(col,1.);return;}
+col=min(col*wb,1.5647);col=vec3(tone(col.r),tone(col.g),tone(col.b));float l=dot(col,vec3(.299,.587,.114));
+gl_FragColor=vec4(clamp(l+(col-l)*sa,0.,1.),1.);}`;
+function glKit(cv){
+  const gl=cv.getContext('webgl',{preserveDrawingBuffer:true});if(!gl)throw new Error('這台裝置不支援影片處理（WebGL）');
+  const mk2=(t,src)=>{const x=gl.createShader(t);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(x));return x};
+  const pr=gl.createProgram();gl.attachShader(pr,mk2(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));gl.attachShader(pr,mk2(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const al=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(al);gl.vertexAttribPointer(al,2,gl.FLOAT,false,0,0);
+  gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+  [[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]].forEach(([a,b])=>gl.texParameteri(gl.TEXTURE_2D,a,b));
+  gl.viewport(0,0,cv.width,cv.height);
+  const U=n=>gl.getUniformLocation(pr,n);
+  return{
+    set(it,W,H){
+      const a=eff(it),t=a.temp/100,m=a.tint/100,r=crop(it),ar=r.w*W/(r.h*H);let pw=cv.width,ph=pw/ar;if(ph>cv.height){ph=cv.height;pw=ph*ar}
+      const th=it.rot*Math.PI/180,cs=Math.abs(Math.cos(th)),sn=Math.abs(Math.sin(th));
+      gl.uniform2f(U('O'),cv.width,cv.height);gl.uniform2f(U('S'),W,H);
+      gl.uniform4f(U('place'),(cv.width-pw)/2,(cv.height-ph)/2,pw,ph);gl.uniform4f(U('crop'),r.x,r.y,r.w,r.h);
+      gl.uniform1f(U('th'),th);gl.uniform1f(U('z'),Math.max((W*cs+H*sn)/W,(W*sn+H*cs)/H));
+      gl.uniform3f(U('wb'),(1+.22*t)*(1+.07*m),1-.15*m,(1-.22*t)*(1+.07*m));
+      gl.uniform1f(U('e'),2**(a.exp/100*1.2));gl.uniform1f(U('sh'),a.sh/100);gl.uniform1f(U('k'),1+a.con/100);gl.uniform1f(U('sa'),1+a.sat/100);
+      gl.uniform1f(U('on'),Object.values(a).some(v=>v)?1:0);
+    },
+    draw(src){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+  };
+}
+function pickMime(){for(const m of['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return null}
+async function exportVideo(g,onp){
+  const clips=[];gVids(g).forEach(it=>ranges(it).forEach(r=>clips.push({it,a:r[0],b:r[1]})));
+  if(!clips.length)return null;
+  const mime=pickMime();if(!mime)throw new Error('這個瀏覽器不能輸出影片');
+  const dims=it=>it.el?[it.el.videoWidth,it.el.videoHeight]:[960,540];
+  const f=clips[0].it,[W0,H0]=dims(f),c0=crop(f),ar=c0.w*W0/(c0.h*H0),L=Math.min(1920,Math.max(W0,H0));
+  const cv=document.createElement('canvas');if(ar>=1){cv.width=L;cv.height=Math.round(L/ar/2)*2}else{cv.height=L;cv.width=Math.round(L*ar/2)*2}
+  const kit=glKit(cv),stream=cv.captureStream(30),rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6}),chunks=[];
+  rec.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
+  const tot=clips.reduce((a,c)=>a+c.b-c.a,0);let done=0,started=false;
+  const go=()=>{if(!started){rec.start(1000);started=true}else rec.resume()};
+  for(const c of clips){
+    const it=c.it,[W,H]=dims(it);kit.set(it,W,H);
+    if(it.el){
+      const v=it.el;v.muted=true;v.pause();v.currentTime=c.a;
+      await new Promise(r=>{v.onseeked=()=>r();setTimeout(r,3000)});v.onseeked=null;
+      kit.draw(v);go();await v.play().catch(()=>{});
+      await new Promise(res=>{const step=()=>{if(v.currentTime>=c.b||v.ended||v.paused&&v.currentTime>c.a+.1){v.pause();res();return}kit.draw(v);onp((done+v.currentTime-c.a)/tot);v.requestVideoFrameCallback?v.requestVideoFrameCallback(step):requestAnimationFrame(step)};step()});
+      v.onseeked=()=>{if(it.scrubT!=null)refreshCard(items.indexOf(it));else if(items[cur]===it&&!play)drawEd()};
+    }else{
+      const fc=document.createElement('canvas');fc.width=960;fc.height=540;const fx=fc.getContext('2d');
+      go();const t0=performance.now();
+      await new Promise(res=>{const step=()=>{const t=c.a+(performance.now()-t0)/1000;if(t>=c.b){res();return}scene(fx,960,540,it.v,t+(it.off||0));kit.draw(fc);onp((done+t-c.a)/tot);requestAnimationFrame(step)};step()});
+    }
+    rec.pause();done+=c.b-c.a;
+  }
+  rec.resume();await sleep(150);
+  await new Promise(r=>{rec.onstop=r;rec.stop()});
+  const type=mime.split(';')[0];
+  return new File([new Blob(chunks,{type})],`${safe(g)}_影片.${type.includes('mp4')?'mp4':'webm'}`,{type});
+}
+async function processGroup(g,say){
+  const files=[],ps=items.filter(i=>i.g===g&&i.type=='img');
+  for(let j=0;j<ps.length;j++){say(`照片 ${j+1} / ${ps.length}`);files.push(await exportPhoto(ps[j]));await sleep(0)}
+  if(gVids(g).length){const vf=await exportVideo(g,p=>say(`影片接起來中 ${Math.round(p*100)}%（畫面請保持開著）`));if(vf)files.push(vf)}
+  return files;
+}
+async function lock(on){try{if(on&&navigator.wakeLock)wl=await navigator.wakeLock.request('screen');else if(!on&&wl){await wl.release();wl=null}}catch(_){}}
+function dl(file){const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+function drawSave(){
+  const gs=gList();
+  $('dlgh').textContent=MODE=='dir'?'選一個資料夾（建議先建一個「已修好」），每個櫃位會自動建子資料夾，照片和整櫃接好的影片全部存進去。原檔不會被改到。'
+    :MODE=='share'?'一櫃一櫃來：按「處理這櫃」，好了再按「存到相簿」選「儲存」。處理影片時畫面請保持開著、不要切換 App。'
+    :'每櫃處理好會打包成一個壓縮檔下載。';
+  $('dlga').innerHTML=MODE=='dir'?`<button class="pri" id="sdir" ${BUSY?'disabled':''}>選資料夾，全部存進去</button>`:MODE=='zip'?`<button class="pri" id="szip" ${BUSY?'disabled':''}>全部處理並下載</button>`:'';
+  $('dlgl').innerHTML=gs.map(g=>{const st=SV[g]||{},gi=groups.indexOf(g),np=items.filter(x=>x.g===g&&x.type=='img').length,nv=gVids(g).length;
+    const btn=MODE!='share'?'':st.files?`<button class="pri" data-sv="share" data-i="${gi}">存到相簿</button>`:`<button data-sv="prep" data-i="${gi}" ${BUSY?'disabled':''}>${st.ok?'再處理一次':'處理這櫃'}</button>`;
+    return `<div class="sr"><div><b>${esc(g)}</b><span class="hint">照片 ${np} 張${nv?`・影片 ${nv} 支 → 接成 1 支 ${fmt(gVids(g).reduce((a,i)=>a+keepLen(i),0))}`:''}</span><span class="st${st.ok?' ok':''}">${esc(st.msg||'')}</span></div>${btn}</div>`}).join('');
+}
+async function runAll(write){
+  BUSY=true;await lock(true);
+  for(const g of gList()){
+    try{SV[g]={msg:'處理中…'};drawSave();const files=await processGroup(g,m=>{SV[g].msg=m;drawSave()});SV[g]={msg:'寫入中…'};drawSave();await write(g,files);SV[g]={msg:`已存 ${files.length} 個檔案 ✓`,ok:1}}
+    catch(e){SV[g]={msg:'失敗：'+(e.message||e)}}
+    drawSave();
+  }
+  BUSY=false;await lock(false);drawSave();toast('全部處理完了',4000);
+}
+$('dlg').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id=='sdir'){let root;try{root=await showDirectoryPicker({mode:'readwrite'})}catch(_){return}
+    runAll(async(g,files)=>{const d=await root.getDirectoryHandle(safe(g),{create:true});for(const f of files){const h=await d.getFileHandle(f.name,{create:true}),w=await h.createWritable();await w.write(f);await w.close()}})}
+  else if(b.id=='szip'){
+    if(!window.JSZip){toast('載入壓縮工具…');await new Promise((r,j)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';sc.onload=r;sc.onerror=()=>j(new Error('壓縮工具載入失敗'));document.head.appendChild(sc)})}
+    runAll(async(g,files)=>{const z=new JSZip();files.forEach(f=>z.file(f.name,f));const blob=await z.generateAsync({type:'blob'});dl(new File([blob],`已修好_${safe(g)}.zip`,{type:'application/zip'}))})}
+  else if(b.dataset.sv=='prep'){
+    const g=groups[+b.dataset.i];BUSY=true;await lock(true);SV[g]={msg:'處理中…'};drawSave();
+    try{const files=await processGroup(g,m=>{SV[g].msg=m;drawSave()});SV[g]={msg:`好了，${files.length} 個檔案，按「存到相簿」`,files}}
+    catch(er){SV[g]={msg:'失敗：'+(er.message||er)}}
+    BUSY=false;await lock(false);drawSave();
+  }
+  else if(b.dataset.sv=='share'){
+    const g=groups[+b.dataset.i],files=SV[g].files;
+    try{
+      if(navigator.canShare&&navigator.canShare({files}))await navigator.share({files});else files.forEach(dl);
+      SV[g]={msg:`已存 ${files.length} 個檔案 ✓`,ok:1};
+    }catch(er){if(er.name!='AbortError')SV[g].msg='存檔失敗：'+(er.message||er)}
+    drawSave();
+  }
+});
+$('bsave').onclick=()=>{if(!items.length){toast('還沒有照片');return}drawSave();$('dlg').hidden=false};
+$('dlgok').onclick=()=>{if(BUSY){toast('還在處理中，請稍等');return}$('dlg').hidden=true};
 
 addEventListener('keydown',e=>{
   const tx=e.target.matches&&e.target.matches('input:not([type=range]):not([type=checkbox]),textarea');
