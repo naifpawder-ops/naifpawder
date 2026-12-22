@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>櫃位照片修圖</title>
-<meta name="claude:search" content="A batch photo and video touch-up tool for shop display photos. Drop in several folders at once, one per shop counter, see every counter’s photos grouped on one page and straighten, zoom and crop each photo right in the overview with two-finger gestures and corner handles, apply one of two fixed colour styles to all photos at once (with an optional settings drawer to tune each style), straighten and crop single photos, and cut unwanted parts out of videos on a timeline. Works like a light Lightroom-style batch editor with before/after comparison.">
+<meta name="claude:search" content="A batch photo and video touch-up tool for shop display photos. Drop in several folders at once, one per shop counter, see every counter’s photos grouped on one page and straighten, zoom and crop each photo right in the overview with two-finger gestures and corner handles, apply one of two fixed colour styles to all photos at once (with an optional settings drawer to tune each style), straighten and crop single photos, and trim each counter’s short videos right in the overview, then watch them joined into one clip per counter. Works like a light Lightroom-style batch editor with before/after comparison.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -69,6 +69,23 @@ h2{font-size:17px;margin:0 0 2px}
 .sl output{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
 input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--acc)}
 input[type=range]:disabled{opacity:.4}
+.mtl{display:none}
+#grid.big .mtl{display:block;grid-column:1/-1;padding:10px 14px 4px}
+.mbar{position:relative;height:36px;border-radius:8px;background:#e2ddd6;touch-action:none}
+.mbar b{position:absolute;top:4px;bottom:4px;background:var(--acc);border-radius:3px}
+.mbar u{position:absolute;top:4px;bottom:4px;background:repeating-linear-gradient(45deg,#cfc8be 0 5px,#bdb5aa 5px 10px)}
+.mbar s{position:absolute;top:0;bottom:0;background:rgba(246,244,241,.85)}
+.mbar i{position:absolute;top:-6px;bottom:-6px;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none}
+.mbar i::before{content:"";position:absolute;left:16px;top:2px;bottom:2px;width:12px;border-radius:4px;background:var(--ink)}
+.mtx{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut);margin-top:6px}
+.vord{display:inline-flex;gap:4px}
+.vord button{min-height:36px;min-width:36px;padding:0 8px;font-size:14px}
+#pv{position:fixed;inset:0;background:var(--bg);z-index:15;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:10px;padding:12px max(16px,3vw) calc(16px + env(safe-area-inset-bottom,0px))}
+#pv .eh{padding:0;border:0}
+#pvc{place-self:center;max-width:100%;max-height:100%;display:block;background:var(--stage)}
+#pvbar{position:relative;height:14px;border-radius:7px;background:#e2ddd6;overflow:hidden}
+#pvbar b{position:absolute;top:0;bottom:0;background:var(--acc);opacity:.35;border-right:2px solid var(--bg)}
+#pvph{position:absolute;top:0;bottom:0;left:0;background:var(--acc)}
 #sty{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 #sty button,#esty button{flex-direction:column;height:auto;padding:10px 6px;gap:2px;white-space:normal;line-height:1.3}
 #sty button small,#esty button small{color:var(--mut);font-size:13px}
@@ -216,6 +233,11 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
   </div>
 </div>
 
+<div id="pv" hidden>
+  <div class="eh"><button id="pvx">← 回總覽</button><button id="pvp">暫停</button><span id="pvt"></span></div>
+  <canvas id="pvc"></canvas>
+  <div id="pvbar"><div id="pvph"></div></div>
+</div>
 <div id="dlg" hidden><div>
   <h2>正式版會這樣存檔</h2>
   <ul id="dlgl"></ul>
@@ -286,7 +308,7 @@ function srcOf(it,t,thumb){
   if(it.type=='img')return it.base;
   if(!it.proc&&thumb)return it.poster;
   const c=it.frame||(it.frame=document.createElement('canvas'));
-  if(it.proc){c.width=960;c.height=540;scene(c.getContext('2d'),960,540,it.v,t)}
+  if(it.proc){c.width=960;c.height=540;scene(c.getContext('2d'),960,540,it.v,t+(it.off||0))}
   else{const v=it.el,s=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight));c.width=Math.round(v.videoWidth*s);c.height=Math.round(v.videoHeight*s);if(v.readyState>=2)c.getContext('2d').drawImage(v,0,0,c.width,c.height);else return it.poster}
   return c;
 }
@@ -340,22 +362,28 @@ function auto(it){
   it.auto={exp:Math.round(ex),temp:Math.round(t),tint:Math.round(m)};
 }
 
-const firstKeep=it=>{const s=it.segs&&it.segs.find(s=>s.keep);return s?s.a:0};
-const keepLen=it=>it.segs.filter(s=>s.keep).reduce((a,s)=>a+s.b-s.a,0);
+const hd=it=>it.hd||0,tl=it=>it.tl??it.dur;
+const ranges=it=>it.segs?it.segs.filter(s=>s.keep).map(s=>[Math.max(s.a,hd(it)),Math.min(s.b,tl(it))]).filter(r=>r[1]-r[0]>.05):[];
+const firstKeep=it=>{const r=ranges(it)[0];return r?r[0]:hd(it)};
+const keepLen=it=>ranges(it).reduce((a,r)=>a+r[1]-r[0],0);
 const segAt=(it,t)=>it.segs.find(s=>t>=s.a&&t<s.b)||it.segs[it.segs.length-1];
-const nextKeep=(it,t)=>{const s=it.segs.find(s=>s.keep&&s.b>t+.01);return s?Math.max(s.a,t):null};
-const edited=it=>it.style>=0||Object.values(it.adj).some(v=>v)||it.rot||it.crop||(it.segs&&it.segs.some(s=>!s.keep));
+const inKeep=(it,t)=>ranges(it).some(r=>t>=r[0]&&t<r[1]);
+const nextKeep=(it,t)=>{const r=ranges(it).find(r=>r[1]>t+.01);return r?Math.max(r[0],t):null};
+const edited=it=>it.style>=0||Object.values(it.adj).some(v=>v)||it.rot||it.crop||(it.segs&&(it.segs.some(s=>!s.keep)||hd(it)>0||tl(it)<it.dur));
+const gVids=g=>items.filter(i=>i.g===g&&i.type=='vid');
+const gSum=g=>{const v=gVids(g);return v.length?`・影片 ${v.length} 支 → 接成 1 支 ${fmt(v.reduce((a,i)=>a+keepLen(i),0))}`:''};
 
 /* 總覽格子 */
 function meta(it){
-  return `<span>${esc(it.name)}</span>${it.type=='vid'?`<i class="tag v">影片 ${fmt(keepLen(it))}</i>`:''}${it.style>=0?`<i class="tag">${esc(stName(it.style))}</i>`:''}`;
+  const vs=it.type=='vid'?gVids(it.g):[],vi=vs.indexOf(it);
+  return `<span>${esc(it.name)}</span>${it.type=='vid'?`<i class="tag v">第 ${vi+1} 段・${fmt(keepLen(it))}</i>${vs.length>1?`<span class="vord"><button data-act="vup" aria-label="往前" ${vi?'':'disabled'}>‹</button><button data-act="vdn" aria-label="往後" ${vi<vs.length-1?'':'disabled'}>›</button></span>`:''}`:''}${it.style>=0?`<i class="tag">${esc(stName(it.style))}</i>`:''}`;
 }
 function drawGrid(){
   items.forEach(it=>{if(!groups.includes(it.g))groups.push(it.g)});
   $('grid').innerHTML=groups.map((g,gi)=>{
     const ks=items.map((it,k)=>it.g===g?k:-1).filter(k=>k>=0);
-    return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n">${ks.length} 個檔案</span><span class="sp"></span><button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button></div>`+
-      (ks.length?`<div class="cards">${ks.map(k=>{const it=items[k];return `<div class="card${it.sel?' on':''}" data-k="${k}"><div class="stg"><canvas></canvas><div class="fr hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i><i data-c="4"></i><i data-c="5"></i><i data-c="6"></i><i data-c="7"></i></div></div><button class="opn">${it.type=='vid'?'剪片':'放大'}</button><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`}).join('')}</div>`:`<div class="empty">還沒有照片，按「＋ 加照片」從相簿或資料夾挑</div>`)+`</section>`;
+    return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n" data-gs="${gi}">${ks.length} 個檔案${gSum(g)}</span><span class="sp"></span>${gVids(g).length?`<button data-act="pv" data-g="${gi}">▶ 看接好的影片</button>`:''}<button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button></div>`+
+      (ks.length?`<div class="cards">${ks.map(k=>{const it=items[k];return `<div class="card${it.sel?' on':''}" data-k="${k}"><div class="stg"><canvas></canvas><div class="fr hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i><i data-c="4"></i><i data-c="5"></i><i data-c="6"></i><i data-c="7"></i></div></div>${it.type=='vid'?`<div class="mtl" data-k="${k}"></div>`:''}<button class="opn">${it.type=='vid'?'剪片':'放大'}</button><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`}).join('')}</div>`:`<div class="empty">還沒有照片，按「＋ 加照片」從相簿或資料夾挑</div>`)+`</section>`;
   }).join('');
   $('grid').classList.toggle('big',big);$('bighint').hidden=!big;$('bview').textContent=big?'小圖總覽':'大圖直接調';
   io.disconnect();CS.clear();
@@ -369,7 +397,7 @@ function refreshCard(k){
   const it=items[k],card=cardEl(k);if(!it||!card)return;
   card.querySelector('.meta').innerHTML=meta(it);
   card.classList.toggle('on',it.sel);
-  if(big){const S=CS.get(k);if(!S||!S.vis)return;render(it,S.c,S.lo?480:900,{t:firstKeep(it)+1,thumb:true,full:true,raw:gorig&&it.sel});layoutS(S,it)}
+  if(big){const S=CS.get(k);if(it.type=='vid')drawMtl(k);if(!S||!S.vis)return;const sc=it.scrubT!=null;render(it,S.c,S.lo||sc?480:900,{t:sc?it.scrubT:firstKeep(it)+(it.proc?1:0),thumb:!sc,full:true,raw:gorig&&it.sel});layoutS(S,it)}
   else render(it,card.querySelector('canvas'),360,{t:firstKeep(it)+1,thumb:true,raw:gorig&&it.sel});
 }
 const sel=()=>items.filter(i=>i.sel);
@@ -384,16 +412,21 @@ function syncPanel(){
 
 let pend=new Set(),raf=0;
 function queue(k){pend.add(k);if(!raf)raf=requestAnimationFrame(()=>{raf=0;const p=[...pend];pend.clear();p.forEach(k=>k<0?drawEd():refreshCard(k))})}
-function snap(){undo.push(JSON.stringify({P,i:items.map(i=>[i.adj,i.rot,i.crop,i.segs,i.mute,i.style])}));if(undo.length>60)undo.shift()}
+function snap(){undo.push(JSON.stringify({P,i:items.map(i=>[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl])}));if(undo.length>60)undo.shift()}
 function doUndo(){
   const s=undo.pop();if(!s){toast('沒有可以復原的了');return}
-  const u=JSON.parse(s);P=u.P;saveP();u.i.forEach((v,k)=>{const i=items[k];if(i)[i.adj,i.rot,i.crop,i.segs,i.mute,i.style]=v});
+  const u=JSON.parse(s);P=u.P;saveP();u.i.forEach((v,k)=>{const i=items[k];if(i)[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl]=v});
   items.forEach((_,k)=>refreshCard(k));syncPanel();if(cur>=0){syncEd();drawEd()}
 }
 function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms)}
 
 $('grid').onclick=e=>{
   const act=e.target.closest('[data-act]');
+  if(act&&(act.dataset.act=='vup'||act.dataset.act=='vdn')){
+    const k=+act.closest('.card').dataset.k,it=items[k],vs=gVids(it.g),o=vs[vs.indexOf(it)+(act.dataset.act=='vup'?-1:1)];
+    if(o){snap();const j=items.indexOf(o);items[k]=o;items[j]=it;drawGrid()}
+    return}
+  if(act&&act.dataset.act=='pv'){openPv(groups[+act.dataset.g]);return}
   if(act){const g=groups[+act.dataset.g];
     if(act.dataset.act=='selg'){const all=items.filter(i=>i.g===g);const on=!all.every(i=>i.sel);all.forEach(i=>i.sel=on);items.forEach((_,k)=>refreshCard(k));syncPanel()}
     else{tgtG=g;$('f3').click()}
@@ -435,7 +468,7 @@ function syncEd(){
   $('rot').value=it.rot;$('roto').textContent=(+it.rot).toFixed(1)+'°';
   $('gest').hidden=false;
   const v=it.type=='vid';$('vsec').hidden=$('vbar').hidden=!v;
-  if(v){$('mute').checked=it.mute;tNow=cl(tNow,0,it.dur);if(!segAt(it,tNow)?.keep||!it._seen){tNow=firstKeep(it);it._seen=1}if(it.el)it.el.currentTime=tNow}
+  if(v){$('mute').checked=it.mute;tNow=cl(tNow,0,it.dur);if(!inKeep(it,tNow)||!it._seen){tNow=firstKeep(it);it._seen=1}if(it.el)it.el.currentTime=tNow}
 }
 function drawEd(){
   const it=items[cur];if(!it)return;
@@ -603,11 +636,11 @@ addEventListener('resize',()=>{if(cur>=0)layout();CS.forEach((S,k)=>S.vis&&layou
 /* 影片剪接 */
 function drawTl(){
   const it=items[cur];
-  $('tl').innerHTML=it.segs.map(s=>`<div class="seg${s.keep?'':' cut'}" style="left:${s.a/it.dur*100}%;width:${(s.b-s.a)/it.dur*100}%"></div>`).join('')+`<div id="ph" style="left:${tNow/it.dur*100}%"></div>`;
+  $('tl').innerHTML=it.segs.map(s=>`<div class="seg${s.keep?'':' cut'}" style="left:${s.a/it.dur*100}%;width:${(s.b-s.a)/it.dur*100}%"></div>`).join('')+`<div class="seg cut" style="left:0;width:${hd(it)/it.dur*100}%"></div><div class="seg cut" style="left:${tl(it)/it.dur*100}%;width:${(it.dur-tl(it))/it.dur*100}%"></div><div id="ph" style="left:${tNow/it.dur*100}%"></div>`;
   $('tt').textContent=fmt(tNow)+' / '+fmt(it.dur);
-  const ks=it.segs.filter(s=>s.keep);
-  $('vsum').textContent=ks.length?`保留 ${ks.length} 段，共 ${fmt(keepLen(it))}，存檔時接成一支影片${it.mute?'、拿掉聲音':''}`:'全部都刪掉了，至少要留一段';
-  const s=segAt(it,tNow);$('btog').textContent=s&&s.keep?'刪掉這段':'救回這段';
+  const ks=ranges(it);
+  $('vsum').textContent=ks.length?`這支保留 ${ks.length} 段，共 ${fmt(keepLen(it))}；存檔時「${it.g}」的 ${gVids(it.g).length} 支影片會依序接成 1 支${it.mute?'、拿掉聲音':''}`:'全部都刪掉了，至少要留一段';
+  $('btog').textContent=inKeep(it,tNow)?'刪掉這段':'救回這段';
 }
 function seek(t){const it=items[cur];tNow=cl(t,0,it.dur-.01);if(it.el)it.el.currentTime=tNow;drawEd()}
 let tlDrag=false;
@@ -623,7 +656,7 @@ $('bsplit').onclick=()=>{
 $('btog').onclick=()=>{const it=items[cur],s=segAt(it,tNow);if(!s)return;snap();s.keep=!s.keep;drawTl()};
 $('mute').onchange=e=>{snap();items[cur].mute=e.target.checked;if(items[cur].el)items[cur].el.muted=true;drawTl()};
 function startPlay(){
-  const it=items[cur];if(!it.segs.some(s=>s.keep))return;
+  const it=items[cur];if(!ranges(it).length)return;
   if(tNow>=it.dur-.1)tNow=0;
   const n=nextKeep(it,tNow);tNow=n==null?firstKeep(it):n;
   play=true;$('bplay').textContent='暫停';
@@ -636,11 +669,55 @@ function tick(ts){
   if(it.el)tNow=it.el.currentTime;else tNow+=(ts-lastTs)/1000;
   lastTs=ts;
   if(tNow>=it.dur-.02){stopPlay();return}
-  const s=segAt(it,tNow);
-  if(!s.keep){const n=nextKeep(it,tNow);if(n==null){stopPlay();return}tNow=n;if(it.el)it.el.currentTime=n}
+  if(!inKeep(it,tNow)){const n=nextKeep(it,tNow);if(n==null){stopPlay();return}tNow=n;if(it.el)it.el.currentTime=n}
   drawEd();requestAnimationFrame(tick);
 }
 $('bplay').onclick=()=>play?stopPlay():startPlay();
+
+/* 總覽影片：拖兩端剪頭尾 */
+function drawMtl(k){
+  const it=items[k],m=$('grid').querySelector(`.mtl[data-k="${k}"]`);if(!m||!it)return;
+  const P=x=>x/it.dur*100,h=hd(it),t=tl(it);
+  m.innerHTML=`<div class="mbar">${it.segs.map(s=>s.keep?`<b style="left:${P(s.a)}%;width:${P(s.b-s.a)}%"></b>`:`<u style="left:${P(s.a)}%;width:${P(s.b-s.a)}%"></u>`).join('')}<s style="left:0;width:${P(h)}%"></s><s style="left:${P(t)}%;width:${P(it.dur-t)}%"></s><i data-h="0" style="left:${P(h)}%" aria-label="開頭"></i><i data-h="1" style="left:${P(t)}%" aria-label="結尾"></i></div><div class="mtx"><span>從 ${fmt(h)} 到 ${fmt(t)}</span><span>保留 ${fmt(keepLen(it))}・拖兩端剪頭尾</span></div>`;
+}
+let MT=null;
+$('grid').addEventListener('pointerdown',e=>{
+  const h=e.target.closest('.mbar i');if(!h)return;e.preventDefault();e.stopPropagation();
+  const m=h.closest('.mtl'),k=+m.dataset.k;snap();MT={k,w:+h.dataset.h,m};m.setPointerCapture(e.pointerId);
+},true);
+$('grid').addEventListener('pointermove',e=>{
+  if(!MT)return;const it=items[MT.k],b=MT.m.querySelector('.mbar').getBoundingClientRect(),t=cl((e.clientX-b.left)/b.width,0,1)*it.dur;
+  if(MT.w==0)it.hd=Math.min(t,tl(it)-1);else it.tl=Math.max(t,hd(it)+1);
+  it.scrubT=MT.w==0?it.hd:Math.max(0,it.tl-.05);if(it.el)it.el.currentTime=it.scrubT;
+  drawMtl(MT.k);if(!it.el)refreshCard(MT.k);
+  const gi=groups.indexOf(it.g),n=$('grid').querySelector(`[data-gs="${gi}"]`);if(n)n.textContent=`${items.filter(i=>i.g===it.g).length} 個檔案${gSum(it.g)}`;
+});
+const mtEnd=()=>{if(!MT)return;const k=MT.k;MT=null;items[k].scrubT=null;refreshCard(k)};
+$('grid').addEventListener('pointerup',mtEnd);$('grid').addEventListener('pointercancel',mtEnd);
+
+/* 看整櫃接好的影片 */
+let PV=null;
+function openPv(g){
+  const list=[];gVids(g).forEach(it=>ranges(it).forEach(r=>list.push({it,a:r[0],b:r[1]})));
+  if(!list.length){toast('這櫃的影片都被剪光了');return}
+  const tot=list.reduce((a,c)=>a+c.b-c.a,0);let acc=0;
+  $('pvbar').innerHTML=list.map(c=>{const w=(c.b-c.a)/tot*100,h=`<b style="left:${acc/tot*100}%;width:${w}%"></b>`;acc+=c.b-c.a;return h}).join('')+'<div id="pvph"></div>';
+  PV={g,list,tot,i:0,t:list[0].a,done:0,on:true,last:performance.now()};
+  $('pv').hidden=false;document.body.style.overflow='hidden';$('pvp').textContent='暫停';pvSeek();requestAnimationFrame(pvTick);
+}
+function pvSeek(){const c=PV.list[PV.i];PV.list.forEach(x=>x.it.el&&x.it.el.pause());if(c.it.el){c.it.el.muted=true;c.it.el.currentTime=PV.t;if(PV.on)c.it.el.play().catch(()=>{})}}
+function pvTick(ts){
+  if(!PV||$('pv').hidden)return;const c=PV.list[PV.i];
+  if(PV.on){if(c.it.el)PV.t=c.it.el.currentTime;else PV.t+=(ts-PV.last)/1000}
+  PV.last=ts;
+  if(PV.t>=c.b){PV.done+=c.b-c.a;PV.i++;if(PV.i>=PV.list.length){PV.i=0;PV.done=0}PV.t=PV.list[PV.i].a;pvSeek()}
+  const cc=PV.list[PV.i];render(cc.it,$('pvc'),900,{t:PV.t});
+  $('pvph').style.width=(PV.done+PV.t-cc.a)/PV.tot*100+'%';
+  $('pvt').textContent=`${PV.g}・接好的影片 ${fmt(PV.done+PV.t-cc.a)} / ${fmt(PV.tot)}・第 ${gVids(PV.g).indexOf(cc.it)+1} 支`;
+  requestAnimationFrame(pvTick);
+}
+$('pvp').onclick=()=>{PV.on=!PV.on;$('pvp').textContent=PV.on?'暫停':'播放';const c=PV.list[PV.i];if(c.it.el){if(PV.on)c.it.el.play().catch(()=>{});else c.it.el.pause()}};
+$('pvx').onclick=()=>{if(PV)PV.list.forEach(x=>x.it.el&&x.it.el.pause());PV=null;$('pv').hidden=true;document.body.style.overflow=''};
 
 /* 加入檔案 */
 function loadImg(f){return createImageBitmap(f).then(b=>{const s=Math.min(1,2000/Math.max(b.width,b.height));const c=mkBase((x,w,h)=>x.drawImage(b,0,0,w,h),Math.round(b.width*s),Math.round(b.height*s));b.close&&b.close();return mk({name:f.name,type:'img',base:c})})}
@@ -652,7 +729,7 @@ function loadVid(f){return new Promise((ok,no)=>{
     const s=Math.min(1,960/Math.max(el.videoWidth,el.videoHeight));
     const poster=mkBase((x,w,h)=>x.drawImage(el,0,0,w,h),Math.round(el.videoWidth*s),Math.round(el.videoHeight*s));
     const it=mk({name:f.name,type:'vid',el,poster,dur:el.duration});it.segs=[{a:0,b:el.duration,keep:true}];
-    el.onseeked=()=>{if(items[cur]===it&&!play)drawEd()};ok(it);
+    el.onseeked=()=>{if(it.scrubT!=null)refreshCard(items.indexOf(it));else if(items[cur]===it&&!play)drawEd()};ok(it);
   };
   el.src=URL.createObjectURL(f);setTimeout(no,20000);
 })}
@@ -691,7 +768,7 @@ addEventListener('drop',async e=>{
 $('bsave').onclick=()=>{
   const im=items.filter(i=>i.type=='img'),vd=items.filter(i=>i.type=='vid'),ed=items.filter(edited).length;
   const per=groups.filter(g=>items.some(i=>i.g===g)).map(g=>`「已修好／${g}」${items.filter(i=>i.g===g).length} 個`);
-  $('dlgl').innerHTML=[`共 ${groups.length} 個櫃位，一次全部存，每櫃各一個資料夾：${per.join('、')}`,`照片 ${im.length} 張：用原始尺寸、原畫質輸出`,vd.length?`影片 ${vd.length} 支：保留的段落接成一支、${vd.every(v=>v.mute)?'拿掉聲音':'聲音照你的設定'}`:'',`有調整過的 ${ed} 個，沒動的照原樣複製`,'一次存回手機相簿（電腦上則存進「已修好」資料夾），原檔不會被改到'].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('');
+  $('dlgl').innerHTML=[`共 ${groups.length} 個櫃位，一次全部存，每櫃各一個資料夾：${per.join('、')}`,`照片 ${im.length} 張：用原始尺寸、原畫質輸出`,vd.length?`影片 ${vd.length} 支：每個櫃位的影片剪好後依序接成 1 支（共 ${groups.filter(g=>gVids(g).length).length} 支）、${vd.every(v=>v.mute)?'拿掉聲音':'聲音照你的設定'}`:'',`有調整過的 ${ed} 個，沒動的照原樣複製`,'一次存回手機相簿（電腦上則存進「已修好」資料夾），原檔不會被改到'].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('');
   $('dlg').hidden=false;$('dlgok').focus();
 };
 $('dlgok').onclick=()=>$('dlg').hidden=true;
@@ -707,9 +784,11 @@ addEventListener('keydown',e=>{
 /* 開場範例 */
 const SG=['櫃位 1','櫃位 2','櫃位 3'];
 [['IMG_4821.JPG',0],['IMG_4822.JPG',0],['IMG_4825.JPG',1],['IMG_4826.JPG',1],['IMG_4830.JPG',2]].forEach(([n,gi],v)=>items.push(mk({name:n,g:SG[gi],type:'img',base:mkBase((x,w,h)=>scene(x,w,h,v,0),1600,1200)})));
-const sv=mk({name:'IMG_4833.MOV',g:SG[1],type:'vid',proc:true,v:5,dur:18});
+const sv=mk({name:'IMG_4833.MOV',g:SG[1],type:'vid',proc:true,v:5,dur:18,hd:1.2});
+const sv2=mk({name:'IMG_4834.MOV',g:SG[1],type:'vid',proc:true,v:5,dur:21,off:-3,tl:17.5});sv2.segs=[{a:0,b:21,keep:true}];
+const sv3=mk({name:'IMG_4836.MOV',g:SG[1],type:'vid',proc:true,v:5,dur:19,off:6});sv3.segs=[{a:0,b:19,keep:true}];
 sv.segs=[{a:0,b:5.2,keep:true},{a:5.2,b:11,keep:false},{a:11,b:18,keep:true}];
-items.splice(4,0,sv);
+items.splice(4,0,sv,sv2,sv3);
 items[0].rot=3.5;items[1].rot=-2;items[1].crop={x:.03,y:.04,w:.8,h:.92};
 items[4].style=1;
 
