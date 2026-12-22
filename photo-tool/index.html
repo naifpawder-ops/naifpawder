@@ -77,6 +77,11 @@ input[type=range]:disabled{opacity:.4}
 .mbar s{position:absolute;top:0;bottom:0;background:rgba(246,244,241,.85)}
 .mbar i{position:absolute;top:-6px;bottom:-6px;width:44px;margin-left:-22px;cursor:ew-resize;touch-action:none}
 .mbar i::before{content:"";position:absolute;left:16px;top:2px;bottom:2px;width:12px;border-radius:4px;background:var(--ink)}
+.mbar b.sel,.mbar u.sel{outline:3px solid var(--ink);outline-offset:-1px;z-index:1}
+.mbar em{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:var(--ink);box-shadow:0 0 0 1px #fff;z-index:2;pointer-events:none}
+.mbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.mbt button{min-height:40px;font-size:14px}
+.seg.on{outline:3px solid var(--ink);outline-offset:-2px;z-index:1}
 .mtx{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut);margin-top:6px}
 .vord{display:inline-flex;gap:4px}
 .vord button{min-height:36px;min-width:36px;padding:0 8px;font-size:14px}
@@ -199,8 +204,8 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
           <button id="bplay">播放</button>
           <span id="tt">0:00</span>
           <span class="sp"></span>
-          <button id="bsplit">✂ 在這裡剪開</button>
-          <button id="btog">刪掉這段</button>
+          <button id="bsplit">✂ 截斷</button>
+          <button id="btog">刪除這段</button>
         </div>
       </div>
     </div>
@@ -227,7 +232,7 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
         <h2>影片</h2>
         <label class="ck"><input type="checkbox" id="mute" checked> 拿掉聲音</label>
         <p id="vsum"></p>
-        <p class="hint">在要切的地方按「剪開」，再把不要的那段按「刪掉這段」。存檔時保留的段落會接成一支。</p>
+        <p class="hint">點時間軸移到要切的地方按「✂ 截斷」，再點不要的那段（會被框起來）按「刪除這段」。存檔時保留的段落會接成一支。</p>
       </section>
     </div>
   </div>
@@ -397,7 +402,7 @@ function refreshCard(k){
   const it=items[k],card=cardEl(k);if(!it||!card)return;
   card.querySelector('.meta').innerHTML=meta(it);
   card.classList.toggle('on',it.sel);
-  if(big){const S=CS.get(k);if(it.type=='vid')drawMtl(k);if(!S||!S.vis)return;const sc=it.scrubT!=null;render(it,S.c,S.lo||sc?480:900,{t:sc?it.scrubT:firstKeep(it)+(it.proc?1:0),thumb:!sc,full:true,raw:gorig&&it.sel});layoutS(S,it)}
+  if(big){const S=CS.get(k);if(it.type=='vid')drawMtl(k);if(!S||!S.vis)return;const sc=it.scrubT!=null;render(it,S.c,S.lo||(MT&&MT.k===k)?480:900,{t:sc?it.scrubT:firstKeep(it)+(it.proc?1:0),thumb:!sc,full:true,raw:gorig&&it.sel});layoutS(S,it)}
   else render(it,card.querySelector('canvas'),360,{t:firstKeep(it)+1,thumb:true,raw:gorig&&it.sel});
 }
 const sel=()=>items.filter(i=>i.sel);
@@ -426,6 +431,11 @@ $('grid').onclick=e=>{
     const k=+act.closest('.card').dataset.k,it=items[k],vs=gVids(it.g),o=vs[vs.indexOf(it)+(act.dataset.act=='vup'?-1:1)];
     if(o){snap();const j=items.indexOf(o);items[k]=o;items[j]=it;drawGrid()}
     return}
+  if(act&&(act.dataset.act=='vcut'||act.dataset.act=='vdel')){
+    const k=+act.closest('.card').dataset.k,it=items[k],ph=it.ph;if(ph==null)return;
+    if(act.dataset.act=='vcut'){const i=it.segs.findIndex(s=>ph>s.a+.2&&ph<s.b-.2);if(i<0){toast('離切點太近，移開一點再截斷');return}snap();const sg=it.segs[i];it.segs.splice(i,1,{a:sg.a,b:ph,keep:sg.keep},{a:ph,b:sg.b,keep:sg.keep});toast('已截斷，點要刪的那段再按「刪除這段」')}
+    else{const sg=segAt(it,ph);snap();sg.keep=!sg.keep}
+    drawMtl(k);refreshCard(k);updGs(it.g);return}
   if(act&&act.dataset.act=='pv'){openPv(groups[+act.dataset.g]);return}
   if(act){const g=groups[+act.dataset.g];
     if(act.dataset.act=='selg'){const all=items.filter(i=>i.g===g);const on=!all.every(i=>i.sel);all.forEach(i=>i.sel=on);items.forEach((_,k)=>refreshCard(k));syncPanel()}
@@ -636,11 +646,11 @@ addEventListener('resize',()=>{if(cur>=0)layout();CS.forEach((S,k)=>S.vis&&layou
 /* 影片剪接 */
 function drawTl(){
   const it=items[cur];
-  $('tl').innerHTML=it.segs.map(s=>`<div class="seg${s.keep?'':' cut'}" style="left:${s.a/it.dur*100}%;width:${(s.b-s.a)/it.dur*100}%"></div>`).join('')+`<div class="seg cut" style="left:0;width:${hd(it)/it.dur*100}%"></div><div class="seg cut" style="left:${tl(it)/it.dur*100}%;width:${(it.dur-tl(it))/it.dur*100}%"></div><div id="ph" style="left:${tNow/it.dur*100}%"></div>`;
+  $('tl').innerHTML=it.segs.map(s=>`<div class="seg${s.keep?'':' cut'}${tNow>=s.a&&tNow<s.b?' on':''}" style="left:${s.a/it.dur*100}%;width:${(s.b-s.a)/it.dur*100}%"></div>`).join('')+`<div class="seg cut" style="left:0;width:${hd(it)/it.dur*100}%"></div><div class="seg cut" style="left:${tl(it)/it.dur*100}%;width:${(it.dur-tl(it))/it.dur*100}%"></div><div id="ph" style="left:${tNow/it.dur*100}%"></div>`;
   $('tt').textContent=fmt(tNow)+' / '+fmt(it.dur);
   const ks=ranges(it);
   $('vsum').textContent=ks.length?`這支保留 ${ks.length} 段，共 ${fmt(keepLen(it))}；存檔時「${it.g}」的 ${gVids(it.g).length} 支影片會依序接成 1 支${it.mute?'、拿掉聲音':''}`:'全部都刪掉了，至少要留一段';
-  $('btog').textContent=inKeep(it,tNow)?'刪掉這段':'救回這段';
+  $('btog').textContent=segAt(it,tNow).keep?'刪除這段':'救回這段';
 }
 function seek(t){const it=items[cur];tNow=cl(t,0,it.dur-.01);if(it.el)it.el.currentTime=tNow;drawEd()}
 let tlDrag=false;
@@ -678,21 +688,28 @@ $('bplay').onclick=()=>play?stopPlay():startPlay();
 function drawMtl(k){
   const it=items[k],m=$('grid').querySelector(`.mtl[data-k="${k}"]`);if(!m||!it)return;
   const P=x=>x/it.dur*100,h=hd(it),t=tl(it);
-  m.innerHTML=`<div class="mbar">${it.segs.map(s=>s.keep?`<b style="left:${P(s.a)}%;width:${P(s.b-s.a)}%"></b>`:`<u style="left:${P(s.a)}%;width:${P(s.b-s.a)}%"></u>`).join('')}<s style="left:0;width:${P(h)}%"></s><s style="left:${P(t)}%;width:${P(it.dur-t)}%"></s><i data-h="0" style="left:${P(h)}%" aria-label="開頭"></i><i data-h="1" style="left:${P(t)}%" aria-label="結尾"></i></div><div class="mtx"><span>從 ${fmt(h)} 到 ${fmt(t)}</span><span>保留 ${fmt(keepLen(it))}・拖兩端剪頭尾</span></div>`;
+  const ph=it.ph,sg=ph!=null?segAt(it,ph):null,trimmed=ph!=null&&(ph<h||ph>t);
+  m.innerHTML=`<div class="mbar">${it.segs.map(s=>{const c=s===sg?' class="sel"':'';return s.keep?`<b${c} style="left:${P(s.a)}%;width:${P(s.b-s.a)}%"></b>`:`<u${c} style="left:${P(s.a)}%;width:${P(s.b-s.a)}%"></u>`}).join('')}<s style="left:0;width:${P(h)}%"></s><s style="left:${P(t)}%;width:${P(it.dur-t)}%"></s>${ph!=null?`<em style="left:${P(ph)}%"></em>`:''}<i data-h="0" style="left:${P(h)}%" aria-label="開頭"></i><i data-h="1" style="left:${P(t)}%" aria-label="結尾"></i></div>
+  <div class="mtx"><span>${ph!=null?`播放位置 ${fmt(ph)}`:`從 ${fmt(h)} 到 ${fmt(t)}`}</span><span>保留 ${fmt(keepLen(it))}</span></div>
+  <div class="mbt"><button data-act="vcut" ${ph==null?'disabled':''}>✂ 截斷</button><button data-act="vdel" ${!sg||trimmed?'disabled':''}>${sg&&!sg.keep?'救回這段':'刪除這段'}</button>${ph==null?'<span class="hint">點時間軸選位置，拖兩端剪頭尾</span>':''}</div>`;
 }
 let MT=null;
 $('grid').addEventListener('pointerdown',e=>{
-  const h=e.target.closest('.mbar i');if(!h)return;e.preventDefault();e.stopPropagation();
-  const m=h.closest('.mtl'),k=+m.dataset.k;snap();MT={k,w:+h.dataset.h,m};m.setPointerCapture(e.pointerId);
+  const bar=e.target.closest('.mbar');if(!bar)return;e.preventDefault();e.stopPropagation();
+  const h=e.target.closest('.mbar i'),m=bar.closest('.mtl'),k=+m.dataset.k;
+  if(h)snap();MT={k,w:h?+h.dataset.h:'ph',m};m.setPointerCapture(e.pointerId);mtMove(e);
 },true);
-$('grid').addEventListener('pointermove',e=>{
+function mtMove(e){
   if(!MT)return;const it=items[MT.k],b=MT.m.querySelector('.mbar').getBoundingClientRect(),t=cl((e.clientX-b.left)/b.width,0,1)*it.dur;
-  if(MT.w==0)it.hd=Math.min(t,tl(it)-1);else it.tl=Math.max(t,hd(it)+1);
-  it.scrubT=MT.w==0?it.hd:Math.max(0,it.tl-.05);if(it.el)it.el.currentTime=it.scrubT;
+  if(MT.w==='ph')it.ph=Math.min(t,it.dur-.05);
+  else{if(MT.w==0)it.hd=Math.min(t,tl(it)-1);else it.tl=Math.max(t,hd(it)+1);it.ph=MT.w==0?it.hd:Math.max(0,it.tl-.05)}
+  it.scrubT=it.ph;if(it.el)it.el.currentTime=it.scrubT;
   drawMtl(MT.k);if(!it.el)refreshCard(MT.k);
-  const gi=groups.indexOf(it.g),n=$('grid').querySelector(`[data-gs="${gi}"]`);if(n)n.textContent=`${items.filter(i=>i.g===it.g).length} 個檔案${gSum(it.g)}`;
-});
-const mtEnd=()=>{if(!MT)return;const k=MT.k;MT=null;items[k].scrubT=null;refreshCard(k)};
+  updGs(it.g);
+}
+const updGs=g=>{const n=$('grid').querySelector(`[data-gs="${groups.indexOf(g)}"]`);if(n)n.textContent=`${items.filter(i=>i.g===g).length} 個檔案${gSum(g)}`};
+$('grid').addEventListener('pointermove',mtMove);
+const mtEnd=()=>{if(!MT)return;const k=MT.k;MT=null;refreshCard(k)};
 $('grid').addEventListener('pointerup',mtEnd);$('grid').addEventListener('pointercancel',mtEnd);
 
 /* 看整櫃接好的影片 */
