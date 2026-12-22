@@ -285,7 +285,7 @@ const stName=i=>i<0?'原色':P[i].name;
 function eff(it){
   const f=it.adj;if(it.style<0)return f;
   if(!it.auto)auto(it);
-  const a=P[it.style].a,b=it.auto,o={};
+  const a=P[it.style].a,b=it.auto||{},o={};
   for(const k in f)o[k]=f[k]+a[k]+(b[k]||0);
   return o;
 }
@@ -369,13 +369,13 @@ function auto(it){
   render(it,c,240,{t:it.type=='vid'?firstKeep(it)+.5:0,raw:true,thumb:!it.proc});
   const p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
   let R=0,G=0,B=0,n=0;const lum=[];
-  for(let i=0;i<p.length;i+=4){const l=.299*p[i]+.587*p[i+1]+.114*p[i+2];lum.push(l);if(l>20&&l<235){R+=p[i];G+=p[i+1];B+=p[i+2];n++}}
-  if(!n)return;R/=n;G/=n;B/=n;
+  for(let i=0;i<p.length;i+=4){if(p[i+3]<200)continue;const l=.299*p[i]+.587*p[i+1]+.114*p[i+2];lum.push(l);if(l>20&&l<235){R+=p[i];G+=p[i+1];B+=p[i+2];n++}}
+  if(lum.length<p.length/8||n<lum.length*.2)return;R/=n;G/=n;B/=n;
   const t=cl((B-R)/(.22*(R+B))*80,-80,80);
   const r2=R*(1+.22*t/100),b2=B*(1-.22*t/100),A=(r2+b2)/2;
   const m=cl((G-A)/(.15*G+.07*A)*80,-60,60);
   lum.sort((a,b)=>a-b);const med=Math.max(10,lum[lum.length>>1]);
-  const ex=cl(Math.log2(150/med)/1.2*100*.8,-60,100);
+  const ex=cl(Math.log2(150/med)/1.2*100*.8,-60,70);
   it.auto={exp:Math.round(ex),temp:Math.round(t),tint:Math.round(m)};
 }
 
@@ -415,6 +415,7 @@ function refreshCard(k){
   const it=items[k],card=cardEl(k);if(!it||!card)return;
   card.querySelector('.meta').innerHTML=meta(it);
   card.classList.toggle('on',it.sel);
+  if(it.type=='vid'&&it.pb&&!it.pbBusy&&(it.pbN||0)<3){it.pbBusy=1;it.pbN=(it.pbN||0)+1;grabPoster(it,Math.min(1,it.dur/3)).then(()=>{it.pbBusy=0;refreshCard(items.indexOf(it))})}
   if(big){const S=CS.get(k),rr=card.querySelector('.rotr');if(rr&&document.activeElement!==rr){rr.value=it.rot;rr.nextElementSibling.textContent=(+it.rot).toFixed(1)+'°'}if(it.type=='vid')drawMtl(k);if(!S||!S.vis)return;const sc=it.scrubT!=null;render(it,S.c,S.lo||(MT&&MT.k===k)?480:900,{t:sc?it.scrubT:firstKeep(it)+(it.proc?1:0),thumb:!sc,full:true,raw:gorig&&it.sel});layoutS(S,it)}
   else render(it,card.querySelector('canvas'),360,{t:firstKeep(it)+1,thumb:true,raw:gorig&&it.sel});
 }
@@ -774,17 +775,33 @@ $('pvx').onclick=()=>{if(PV)PV.list.forEach(x=>x.it.el&&x.it.el.pause());PV=null
 
 /* 加入檔案 */
 function loadImg(f){return createImageBitmap(f).then(b=>{const s=Math.min(1,2000/Math.max(b.width,b.height));const c=mkBase((x,w,h)=>x.drawImage(b,0,0,w,h),Math.round(b.width*s),Math.round(b.height*s));b.close&&b.close();return mk({name:f.name,type:'img',base:c,file:f})})}
+function isBlank(c){if(!c||!c.width)return true;const t=document.createElement('canvas');t.width=t.height=8;const x=t.getContext('2d');x.drawImage(c,0,0,8,8);const d=x.getImageData(0,0,8,8).data;let al=0,v=0;for(let i=0;i<d.length;i+=4){al+=d[i+3];v+=d[i]+d[i+1]+d[i+2]}return al<64*200||v<64*8}
+async function grabPoster(it,t){
+  const el=it.el,keep=el.onseeked;
+  for(let k=0;k<6;k++){
+    el.currentTime=t+k*.05;await new Promise(r=>{el.onseeked=()=>r();setTimeout(r,1500)});
+    await new Promise(r=>setTimeout(r,60+80*k));
+    const sc=Math.min(1,960/Math.max(el.videoWidth||16,el.videoHeight||9));
+    const c=mkBase((x,w,h)=>{try{x.drawImage(el,0,0,w,h)}catch(_){}},Math.round((el.videoWidth||16)*sc),Math.round((el.videoHeight||9)*sc));
+    if(!isBlank(c)){it.poster=c;it.pb=false;delete it.auto;el.onseeked=keep;return true}
+    if(!it.poster)it.poster=c;
+  }
+  it.pb=true;el.onseeked=keep;return false;
+}
 function loadVid(f){return new Promise((ok,no)=>{
-  const el=document.createElement('video');el.muted=true;el.playsInline=true;el.preload='auto';
-  el.onerror=()=>no();
-  el.onloadedmetadata=()=>{el.currentTime=Math.min(1,el.duration/3)};
-  el.onseeked=()=>{
-    const s=Math.min(1,960/Math.max(el.videoWidth,el.videoHeight));
-    const poster=mkBase((x,w,h)=>x.drawImage(el,0,0,w,h),Math.round(el.videoWidth*s),Math.round(el.videoHeight*s));
-    const it=mk({name:f.name,type:'vid',el,poster,dur:el.duration});it.segs=[{a:0,b:el.duration,keep:true}];
-    el.onseeked=()=>{if(it.scrubT!=null)refreshCard(items.indexOf(it));else if(items[cur]===it&&!play)drawEd()};ok(it);
+  const el=document.createElement('video');let done=false;
+  el.muted=true;el.defaultMuted=true;el.setAttribute('muted','');el.setAttribute('playsinline','');el.playsInline=true;el.preload='auto';
+  el.onerror=()=>{if(!done){done=true;no()}};
+  el.onloadedmetadata=async()=>{
+    el.onloadedmetadata=null;
+    try{await el.play();await new Promise(r=>setTimeout(r,200))}catch(_){}
+    el.pause();
+    const it=mk({name:f.name,type:'vid',el,dur:el.duration});it.segs=[{a:0,b:el.duration,keep:true}];
+    await grabPoster(it,Math.min(1,el.duration/3));
+    el.onseeked=()=>{if(it.scrubT!=null)refreshCard(items.indexOf(it));else if(items[cur]===it&&!play)drawEd()};
+    done=true;ok(it);
   };
-  el.src=URL.createObjectURL(f);$('vids').appendChild(el);setTimeout(no,20000);
+  el.src=URL.createObjectURL(f);$('vids').appendChild(el);setTimeout(()=>{if(!done){done=true;no()}},25000);
 })}
 function clearSample(){const keep=groups.filter(g=>!items.some(i=>i.g===g)&&/^櫃位 \d+$/.test(g)&&!SG.includes(g));items=[];undo=[];groups=keep;sample=false;$('smp').hidden=true}
 const isVid=f=>f.type.startsWith('video')||/\.(mov|mp4|m4v)$/i.test(f.name);
