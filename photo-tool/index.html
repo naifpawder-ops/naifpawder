@@ -87,6 +87,8 @@ input[type=range]:disabled{opacity:.4}
 .mbt{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .mbt button{min-height:40px;font-size:14px}
 .seg.on{outline:3px solid var(--ink);outline-offset:-2px;z-index:1}
+.jck{display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:36px;cursor:pointer;margin-right:4px}
+.jck input{width:20px;height:20px;accent-color:var(--acc)}
 .mtx{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mut);margin-top:6px}
 .vord{display:inline-flex;gap:4px}
 .vord button{min-height:36px;min-width:36px;padding:0 8px;font-size:14px}
@@ -389,18 +391,21 @@ const inKeep=(it,t)=>ranges(it).some(r=>t>=r[0]&&t<r[1]);
 const nextKeep=(it,t)=>{const r=ranges(it).find(r=>r[1]>t+.01);return r?Math.max(r[0],t):null};
 const edited=it=>it.style>=0||Object.values(it.adj).some(v=>v)||it.rot||it.crop||(it.segs&&(it.segs.some(s=>!s.keep)||hd(it)>0||tl(it)<it.dur));
 const gVids=g=>items.filter(i=>i.g===g&&i.type=='vid');
-const gSum=g=>{const v=gVids(g);return v.length?`・影片 ${v.length} 支 → 接成 1 支 ${fmt(v.reduce((a,i)=>a+keepLen(i),0))}`:''};
+const J=it=>it.join!==false;
+const gJoin=g=>gVids(g).filter(J);
+const vDesc=g=>{const v=gVids(g),j=v.filter(J),n=v.length-j.length;if(!v.length)return '';return `影片 ${v.length} 支：`+[j.length?`${j.length} 支接成 1 支 ${fmt(j.reduce((a,i)=>a+keepLen(i),0))}`:'',n?`${n} 支單獨存`:''].filter(Boolean).join('、')};
+const gSum=g=>{const d=vDesc(g);return d?'・'+d:''};
 
 /* 總覽格子 */
 function meta(it){
-  const vs=it.type=='vid'?gVids(it.g):[],vi=vs.indexOf(it);
-  return `<span>${esc(it.name)}</span>${it.type=='vid'?`<i class="tag v">第 ${vi+1} 段・${fmt(keepLen(it))}</i>${vs.length>1?`<span class="vord"><button data-act="vup" aria-label="往前" ${vi?'':'disabled'}>‹</button><button data-act="vdn" aria-label="往後" ${vi<vs.length-1?'':'disabled'}>›</button></span>`:''}`:''}${it.style>=0&&it.type!='vid'?`<i class="tag">${esc(stName(it.style))}</i>`:''}`;
+  const vs=it.type=='vid'?gVids(it.g):[],vi=vs.indexOf(it),ji=gJoin(it.g).indexOf(it);
+  return `<span>${esc(it.name)}</span>${it.type=='vid'?`<i class="tag v">${J(it)?`第 ${ji+1} 段`:'單獨'}・${fmt(keepLen(it))}</i><label class="jck"><input type="checkbox" class="jn" ${J(it)?'checked':''}> 接成一支</label>${vs.length>1?`<span class="vord"><button data-act="vup" aria-label="往前" ${vi?'':'disabled'}>‹</button><button data-act="vdn" aria-label="往後" ${vi<vs.length-1?'':'disabled'}>›</button></span>`:''}`:''}${it.style>=0&&it.type!='vid'?`<i class="tag">${esc(stName(it.style))}</i>`:''}`;
 }
 function drawGrid(){
   items.forEach(it=>{if(!groups.includes(it.g))groups.push(it.g)});
   $('grid').innerHTML=groups.map((g,gi)=>{
     const ks=items.map((it,k)=>it.g===g?k:-1).filter(k=>k>=0);
-    return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n" data-gs="${gi}">${ks.length} 個檔案${gSum(g)}</span><span class="sp"></span>${gVids(g).length?`<button data-act="pv" data-g="${gi}">▶ 看接好的影片</button>`:''}<button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button><button data-act="delg" data-g="${gi}">刪除這櫃</button></div>`+
+    return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n" data-gs="${gi}">${ks.length} 個檔案${gSum(g)}</span><span class="sp"></span>${gJoin(g).length?`<button data-act="pv" data-g="${gi}">▶ 看接好的影片</button>`:''}<button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button><button data-act="delg" data-g="${gi}">刪除這櫃</button></div>`+
       (ks.length?`<div class="cards">${ks.map(k=>{const it=items[k];return `<div class="card${it.sel?' on':''}" data-k="${k}"><div class="stg"><canvas></canvas><div class="fr hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i><i data-c="4"></i><i data-c="5"></i><i data-c="6"></i><i data-c="7"></i></div></div><div class="rrow"><span>角度</span><input type="range" class="rotr" min="-20" max="20" step="0.1" value="${it.rot}" aria-label="${esc(it.name)} 旋轉角度"><output>${(+it.rot).toFixed(1)}°</output><button data-act="rot0">歸零</button></div>${it.type=='vid'?`<div class="mtl" data-k="${k}"></div>`:''}<button class="opn">${it.type=='vid'?'剪片':'放大'}</button><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`}).join('')}</div>`:`<div class="empty">還沒有照片，按「＋ 加照片」從相簿或資料夾挑</div>`)+`</section>`;
   }).join('');
   if(!groups.length)$('grid').innerHTML='<div class="empty" style="padding:48px 20px;line-height:1.8"><b style="font-size:18px;color:var(--ink)">還沒有照片</b><br>電腦：把 10 個櫃位的資料夾一次拖進這頁，一個資料夾＝一櫃<br>手機：按上面「＋ 新增櫃位」，再按「＋ 加照片」從相簿挑</div>';
@@ -433,14 +438,14 @@ function syncPanel(){
 let pend=new Set(),raf=0;
 function queue(k){pend.add(k);if(!raf)raf=requestAnimationFrame(()=>{raf=0;const p=[...pend];pend.clear();p.forEach(k=>k<0?drawEd():refreshCard(k))})}
 const bin={};
-const state=()=>JSON.stringify({P,g:groups,o:items.map(i=>i.id),i:Object.fromEntries(items.map(i=>[i.id,[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl,i.g]]))});
+const state=()=>JSON.stringify({P,g:groups,o:items.map(i=>i.id),i:Object.fromEntries(items.map(i=>[i.id,[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl,i.g,i.join]]))});
 function snap(){undo.push(state());if(undo.length>80)undo.shift();redo=[]}
 function applyState(s){
   const u=JSON.parse(s),curId=cur>=0?items[cur].id:null;P=u.P;saveP();
   items.forEach(i=>bin[i.id]=i);
   items=u.o.map(id=>bin[id]).filter(Boolean);items.forEach(i=>delete bin[i.id]);
   if(u.g)groups=[...u.g];
-  items.forEach(i=>{const v=u.i[i.id];if(v){[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl]=v;if(v[8])i.g=v[8];if(i.hd==null)delete i.hd;if(i.tl==null)delete i.tl}});
+  items.forEach(i=>{const v=u.i[i.id];if(v){[i.adj,i.rot,i.crop,i.segs,i.mute,i.style,i.hd,i.tl]=v;if(v[8])i.g=v[8];if(v.length>9){if(v[9]===false)i.join=false;else delete i.join}if(i.hd==null)delete i.hd;if(i.tl==null)delete i.tl}});
   drawGrid();syncPanel();
   if(curId){cur=items.findIndex(i=>i.id===curId);if(cur>=0){syncEd();drawEd()}else{stopPlay();$('ed').hidden=true;document.body.style.overflow=''}}
 }
@@ -482,6 +487,11 @@ $('grid').addEventListener('input',e=>{
 $('grid').addEventListener('change',e=>{
   if(!e.target.classList.contains('rotr'))return;
   const k=+e.target.closest('.card').dataset.k,S=CS.get(k);if(!S)return;S.lo=false;setMvS(S,false);e.target.blur();refreshCard(k);
+});
+$('grid').addEventListener('change',e=>{
+  if(!e.target.classList.contains('jn'))return;
+  const it=items[+e.target.closest('.card').dataset.k];snap();if(e.target.checked)delete it.join;else it.join=false;drawGrid();
+  toast(e.target.checked?'這支會跟同櫃其他打勾的影片接成一支':'這支會單獨存成一個影片',2500);
 });
 $('bview').onclick=()=>{big=!big;try{localStorage.setItem('hj-photo-big',big?'1':'0')}catch(_){}drawGrid()};
 try{if(localStorage.getItem('hj-photo-big')==='0')big=false}catch(_){}
@@ -687,7 +697,7 @@ function drawTl(){
   $('tl').innerHTML=it.segs.map(s=>`<div class="seg${s.keep?'':' cut'}${tNow>=s.a&&tNow<s.b?' on':''}" style="left:${s.a/it.dur*100}%;width:${(s.b-s.a)/it.dur*100}%"></div>`).join('')+`<div class="seg cut" style="left:0;width:${hd(it)/it.dur*100}%"></div><div class="seg cut" style="left:${tl(it)/it.dur*100}%;width:${(it.dur-tl(it))/it.dur*100}%"></div><div id="ph" style="left:${tNow/it.dur*100}%"></div>`;
   $('tt').textContent=fmt(tNow)+' / '+fmt(it.dur);
   const ks=ranges(it);
-  $('vsum').textContent=ks.length?`這支保留 ${ks.length} 段，共 ${fmt(keepLen(it))}；存檔時「${it.g}」的 ${gVids(it.g).length} 支影片會依序接成 1 支${it.mute?'、拿掉聲音':''}`:'全部都刪掉了，至少要留一段';
+  $('vsum').textContent=ks.length?`這支保留 ${ks.length} 段，共 ${fmt(keepLen(it))}；${J(it)?`存檔時跟「${it.g}」打勾的 ${gJoin(it.g).length} 支影片依序接成 1 支`:'存檔時這支單獨存成一個影片'}、拿掉聲音`:'全部都刪掉了，至少要留一段';
   $('btog').textContent=segAt(it,tNow).keep?'刪除這段':'救回這段';
 }
 function seek(t){const it=items[cur];tNow=cl(t,0,it.dur-.01);if(it.el)it.el.currentTime=tNow;drawEd()}
@@ -753,7 +763,7 @@ $('grid').addEventListener('pointerup',mtEnd);$('grid').addEventListener('pointe
 /* 看整櫃接好的影片 */
 let PV=null;
 function openPv(g){
-  const list=[];gVids(g).forEach(it=>ranges(it).forEach(r=>list.push({it,a:r[0],b:r[1]})));
+  const list=[];gJoin(g).forEach(it=>ranges(it).forEach(r=>list.push({it,a:r[0],b:r[1]})));
   if(!list.length){toast('這櫃的影片都被剪光了');return}
   const tot=list.reduce((a,c)=>a+c.b-c.a,0);let acc=0;
   $('pvbar').innerHTML=list.map(c=>{const w=(c.b-c.a)/tot*100,h=`<b style="left:${acc/tot*100}%;width:${w}%"></b>`;acc+=c.b-c.a;return h}).join('')+'<div id="pvph"></div>';
@@ -768,7 +778,7 @@ function pvTick(ts){
   if(PV.t>=c.b){PV.done+=c.b-c.a;PV.i++;if(PV.i>=PV.list.length){PV.i=0;PV.done=0}PV.t=PV.list[PV.i].a;pvSeek()}
   const cc=PV.list[PV.i];render(cc.it,$('pvc'),900,{t:PV.t});
   $('pvph').style.width=(PV.done+PV.t-cc.a)/PV.tot*100+'%';
-  $('pvt').textContent=`${PV.g}・接好的影片 ${fmt(PV.done+PV.t-cc.a)} / ${fmt(PV.tot)}・第 ${gVids(PV.g).indexOf(cc.it)+1} 支`;
+  $('pvt').textContent=`${PV.g}・接好的影片 ${fmt(PV.done+PV.t-cc.a)} / ${fmt(PV.tot)}・第 ${gJoin(PV.g).indexOf(cc.it)+1} 支`;
   requestAnimationFrame(pvTick);
 }
 $('pvp').onclick=()=>{PV.on=!PV.on;$('pvp').textContent=PV.on?'暫停':'播放';const c=PV.list[PV.i];if(c.it.el){if(PV.on)c.it.el.play().catch(()=>{});else c.it.el.pause()}};
@@ -880,8 +890,8 @@ function glKit(cv){
   };
 }
 function pickMime(){for(const m of['video/mp4;codecs=avc1.640028','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;return null}
-async function exportVideo(g,onp){
-  const clips=[];gVids(g).forEach(it=>ranges(it).forEach(r=>clips.push({it,a:r[0],b:r[1]})));
+async function exportVideo(vids,fname,onp){
+  const clips=[];vids.forEach(it=>ranges(it).forEach(r=>clips.push({it,a:r[0],b:r[1]})));
   if(!clips.length)return null;
   const mime=pickMime();if(!mime)throw new Error('這個瀏覽器不能輸出影片');
   const dims=it=>it.el?[it.el.videoWidth,it.el.videoHeight]:[960,540];
@@ -897,7 +907,14 @@ async function exportVideo(g,onp){
       const v=it.el;v.muted=true;v.pause();v.currentTime=c.a;
       await new Promise(r=>{v.onseeked=()=>r();setTimeout(r,3000)});v.onseeked=null;
       kit.draw(v);go();await v.play().catch(()=>{});
-      await new Promise(res=>{const step=()=>{if(v.currentTime>=c.b||v.ended||v.paused&&v.currentTime>c.a+.1){v.pause();res();return}kit.draw(v);onp((done+v.currentTime-c.a)/tot);v.requestVideoFrameCallback?v.requestVideoFrameCallback(step):requestAnimationFrame(step)};step()});
+      await new Promise(res=>{
+        let fin=false,last=-1,still=0;
+        const end=()=>{if(fin)return;fin=true;clearInterval(wd);v.removeEventListener('ended',end);v.pause();res()};
+        const over=()=>v.currentTime>=c.b-.03||v.ended;
+        const step=()=>{if(fin)return;if(over()){end();return}kit.draw(v);onp((done+v.currentTime-c.a)/tot);v.requestVideoFrameCallback?v.requestVideoFrameCallback(step):requestAnimationFrame(step)};
+        const wd=setInterval(()=>{if(over()){end();return}if(v.currentTime===last){if(++still>10){if(v.paused)v.play().catch(()=>{});if(still>40)end()}}else{still=0;last=v.currentTime}},100);
+        v.addEventListener('ended',end);step();
+      });
       v.onseeked=()=>{if(it.scrubT!=null)refreshCard(items.indexOf(it));else if(items[cur]===it&&!play)drawEd()};
     }else{
       const fc=document.createElement('canvas');fc.width=960;fc.height=540;const fx=fc.getContext('2d');
@@ -909,12 +926,14 @@ async function exportVideo(g,onp){
   rec.resume();await sleep(150);
   await new Promise(r=>{rec.onstop=r;rec.stop()});
   const type=mime.split(';')[0];
-  return new File([new Blob(chunks,{type})],`${safe(g)}_影片.${type.includes('mp4')?'mp4':'webm'}`,{type});
+  return new File([new Blob(chunks,{type})],`${fname}.${type.includes('mp4')?'mp4':'webm'}`,{type});
 }
 async function processGroup(g,say){
   const files=[],ps=items.filter(i=>i.g===g&&i.type=='img');
   for(let j=0;j<ps.length;j++){say(`照片 ${j+1} / ${ps.length}`);files.push(await exportPhoto(ps[j]));await sleep(0)}
-  if(gVids(g).length){const vf=await exportVideo(g,p=>say(`影片接起來中 ${Math.round(p*100)}%（畫面請保持開著）`));if(vf)files.push(vf)}
+  const jv=gJoin(g),sv=gVids(g).filter(i=>!J(i));
+  if(jv.length){const vf=await exportVideo(jv,`${safe(g)}_影片`,p=>say(`影片接起來中 ${Math.round(p*100)}%（畫面請保持開著）`));if(vf)files.push(vf)}
+  for(let j=0;j<sv.length;j++){const it=sv[j],vf=await exportVideo([it],`${safe(g)}_${it.name.replace(/\.[^.]+$/,'')}`,p=>say(`單獨影片 ${j+1} / ${sv.length}：${Math.round(p*100)}%（畫面請保持開著）`));if(vf)files.push(vf)}
   return files;
 }
 async function lock(on){try{if(on&&navigator.wakeLock)wl=await navigator.wakeLock.request('screen');else if(!on&&wl){await wl.release();wl=null}}catch(_){}}
@@ -927,7 +946,7 @@ function drawSave(){
   $('dlga').innerHTML=MODE=='dir'?`<button class="pri" id="sdir" ${BUSY?'disabled':''}>選資料夾，全部存進去</button>`:MODE=='zip'?`<button class="pri" id="szip" ${BUSY?'disabled':''}>全部處理並下載</button>`:'';
   $('dlgl').innerHTML=gs.map(g=>{const st=SV[g]||{},gi=groups.indexOf(g),np=items.filter(x=>x.g===g&&x.type=='img').length,nv=gVids(g).length;
     const btn=MODE!='share'?'':st.files?`<button class="pri" data-sv="share" data-i="${gi}">存到相簿</button>`:`<button data-sv="prep" data-i="${gi}" ${BUSY?'disabled':''}>${st.ok?'再處理一次':'處理這櫃'}</button>`;
-    return `<div class="sr"><div><b>${esc(g)}</b><span class="hint">照片 ${np} 張${nv?`・影片 ${nv} 支 → 接成 1 支 ${fmt(gVids(g).reduce((a,i)=>a+keepLen(i),0))}`:''}</span><span class="st${st.ok?' ok':''}">${esc(st.msg||'')}</span></div>${btn}</div>`}).join('');
+    return `<div class="sr"><div><b>${esc(g)}</b><span class="hint">照片 ${np} 張${nv?'・'+vDesc(g):''}</span><span class="st${st.ok?' ok':''}">${esc(st.msg||'')}</span></div>${btn}</div>`}).join('');
 }
 async function runAll(write){
   BUSY=true;await lock(true);
