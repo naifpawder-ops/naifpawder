@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>櫃位照片修圖</title>
-<meta name="claude:search" content="A batch photo and video touch-up tool for shop display photos. Drop in a folder, see every photo in a grid, tick several and adjust brightness, shadows, contrast, colour temperature, tint and saturation together, straighten and crop single photos, and cut unwanted parts out of videos on a timeline. Works like a light Lightroom-style batch editor with before/after comparison.">
+<meta name="claude:search" content="A batch photo and video touch-up tool for shop display photos. Drop in several folders at once, one per shop counter, see every counter’s photos grouped on one page, tick several and adjust brightness, shadows, contrast, colour temperature, tint and saturation together, straighten and crop single photos, and cut unwanted parts out of videos on a timeline. Works like a light Lightroom-style batch editor with before/after comparison.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -29,7 +29,15 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 330px}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 #selc{color:var(--mut);font-size:15px;padding:0 4px}
 #smp{margin:0 0 12px}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+#grid{display:grid;gap:22px}
+.grp{display:grid;gap:10px}
+.gh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.gh input{font:inherit;font-size:18px;font-weight:700;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ink);padding:6px 8px;min-height:44px;width:12em;max-width:100%}
+.gh input:hover,.gh input:focus{border-color:var(--line);background:var(--card)}
+.gh .n{color:var(--mut);font-size:14px}
+.gh button{min-height:40px;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.empty{border:2px dashed var(--line);border-radius:12px;padding:20px;color:var(--mut);font-size:15px;text-align:center}
 .card{position:relative;background:var(--card);border:2px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}
 .card.on{border-color:var(--acc)}
 .card canvas{display:block;width:100%;aspect-ratio:4/3;object-fit:contain;background:var(--stage)}
@@ -47,7 +55,7 @@ h2{font-size:17px;margin:0 0 2px}
 .sl output{font-variant-numeric:tabular-nums;color:var(--mut);font-size:14px}
 input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--acc)}
 input[type=range]:disabled{opacity:.4}
-@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}aside{border-left:0;border-top:1px solid var(--line)}}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}aside{position:sticky;bottom:0;max-height:42vh;overflow:auto;background:var(--bg);border-left:0;border-top:1px solid var(--line);box-shadow:0 -6px 18px rgba(0,0,0,.12);padding-top:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}aside>.hint:last-child{display:none}header{gap:8px}header .btn,header button{padding:0 10px}}
 #ed{position:fixed;inset:0;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr);z-index:10}
 #ed[hidden],[hidden]{display:none!important}
 .eh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px max(16px,2vw);border-bottom:1px solid var(--line)}
@@ -92,12 +100,14 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
   <h1>櫃位照片修圖</h1><span class="badge">預覽版</span>
   <span class="sp"></span>
   <label class="btn" for="f1">加入檔案<input type="file" id="f1" multiple accept="image/*,video/*"></label>
-  <label class="btn" for="f2">加入整個資料夾<input type="file" id="f2" webkitdirectory multiple></label>
+  <label class="btn" for="f2" id="lf2">加入資料夾（一個資料夾＝一個櫃位）<input type="file" id="f2" webkitdirectory multiple></label>
+  <button id="bnew">＋ 新增櫃位</button>
+  <input type="file" id="f3" multiple accept="image/*,video/*">
   <button class="pri" id="bsave">全部存檔</button>
 </header>
 <main>
   <section id="gw">
-    <p class="hint" id="smp">下面是畫出來的範例圖。把資料夾拖進這頁，或按「加入整個資料夾」，就會換成你的照片和影片。</p>
+    <p class="hint" id="smp">下面是畫出來的範例圖。把 10 個櫃位的資料夾一次拖進這頁（每個資料夾自動變成一櫃），或按「新增櫃位」再從手機相簿挑照片。</p>
     <div class="bar">
       <button id="ball">全選</button>
       <button id="bnone">取消選取</button>
@@ -194,7 +204,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const fmt=s=>{s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const fv=v=>(v>0?'+':'')+v;
 const cl=(v,a,b)=>Math.min(b,Math.max(a,v));
-let items=[],cur=-1,undo=[],clip=null,orig=false,gorig=false,cropOn=false,rotting=false,aspect=0,sample=true,play=false,tNow=0,lastTs=0,rotT=0,toastT=0;
+let groups=[],tgtG=null,items=[],cur=-1,undo=[],clip=null,orig=false,gorig=false,cropOn=false,rotting=false,aspect=0,sample=true,play=false,tNow=0,lastTs=0,rotT=0,toastT=0;
 
 const slHTML=p=>S.map(([k,l,a,b])=>`<div class="sl"><label for="${p}${k}">${l}</label><output id="${p}${k}o">0</output><input type="range" id="${p}${k}" data-k="${k}" min="${a}" max="${b}" value="0"></div>`).join('');
 $('psl').innerHTML=slHTML('p-');$('esl').innerHTML=slHTML('e-');
@@ -300,11 +310,17 @@ function meta(it){
   return `<span>${esc(it.name)}</span>${it.type=='vid'?`<i class="tag v">影片 ${fmt(keepLen(it))}</i>`:''}${edited(it)?'<i class="tag">已調整</i>':''}`;
 }
 function drawGrid(){
-  $('grid').innerHTML=items.map((it,k)=>`<div class="card${it.sel?' on':''}" data-k="${k}"><canvas></canvas><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`).join('');
+  items.forEach(it=>{if(!groups.includes(it.g))groups.push(it.g)});
+  $('grid').innerHTML=groups.map((g,gi)=>{
+    const ks=items.map((it,k)=>it.g===g?k:-1).filter(k=>k>=0);
+    return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n">${ks.length} 個檔案</span><span class="sp"></span><button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button></div>`+
+      (ks.length?`<div class="cards">${ks.map(k=>{const it=items[k];return `<div class="card${it.sel?' on':''}" data-k="${k}"><canvas></canvas><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`}).join('')}</div>`:`<div class="empty">還沒有照片，按「＋ 加照片」從相簿或資料夾挑</div>`)+`</section>`;
+  }).join('');
   items.forEach((it,k)=>refreshCard(k));
 }
+const cardEl=k=>$('grid').querySelector(`.card[data-k="${k}"]`);
 function refreshCard(k){
-  const it=items[k],card=$('grid').children[k];if(!it||!card)return;
+  const it=items[k],card=cardEl(k);if(!it||!card)return;
   render(it,card.querySelector('canvas'),360,{t:firstKeep(it)+1,thumb:true,raw:gorig&&it.sel});
   card.querySelector('.meta').innerHTML=meta(it);
   card.classList.toggle('on',it.sel);
@@ -330,10 +346,19 @@ function doUndo(){
 function toast(m,ms=2600){const t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>t.hidden=true,ms)}
 
 $('grid').onclick=e=>{
+  const act=e.target.closest('[data-act]');
+  if(act){const g=groups[+act.dataset.g];
+    if(act.dataset.act=='selg'){const all=items.filter(i=>i.g===g);const on=!all.every(i=>i.sel);all.forEach(i=>i.sel=on);items.forEach((_,k)=>refreshCard(k));syncPanel()}
+    else{tgtG=g;$('f3').click()}
+    return}
   const card=e.target.closest('.card');if(!card)return;const k=+card.dataset.k;
   if(e.target.closest('.chk')){items[k].sel=!items[k].sel;card.classList.toggle('on',items[k].sel);syncPanel();return}
   openEd(k);
 };
+$('grid').addEventListener('change',e=>{if(e.target.matches('.gh input')){const gi=+e.target.dataset.g,old=groups[gi],nw=e.target.value.trim()||old;if(groups.includes(nw)&&nw!==old){e.target.value=old;toast('已經有同名的櫃位');return}groups[gi]=nw;items.forEach(i=>{if(i.g===old)i.g=nw});e.target.value=nw}});
+$('bnew').onclick=()=>{if(sample)clearSample();let n=groups.length+1;while(groups.includes('櫃位 '+n))n++;groups.push('櫃位 '+n);drawGrid();const ins=$('grid').querySelectorAll('.gh input');const last=ins[ins.length-1];last.scrollIntoView({block:'center'});last.select()};
+$('f3').onchange=e=>{addFiles([...e.target.files].map(f=>({f,g:tgtG})));e.target.value=''};
+if(!('webkitdirectory' in document.createElement('input'))||/iPhone|iPad|Android/i.test(navigator.userAgent))$('lf2').hidden=true;
 $('ball').onclick=()=>{items.forEach(i=>i.sel=true);items.forEach((_,k)=>refreshCard(k));syncPanel()};
 $('bnone').onclick=()=>{items.forEach(i=>i.sel=false);items.forEach((_,k)=>refreshCard(k));syncPanel()};
 $('bundo').onclick=doUndo;
@@ -355,7 +380,7 @@ function closeEd(){stopPlay();$('ed').hidden=true;document.body.style.overflow='
 function go(d){stopPlay();const k=cur;cur=(cur+d+items.length)%items.length;cropOn=false;refreshCard(k);syncEd();drawEd()}
 function syncEd(){
   const it=items[cur];
-  $('ename').textContent=it.name;$('epos').textContent=`${cur+1} / ${items.length}`;
+  $('ename').textContent=it.g+'・'+it.name;$('epos').textContent=`${cur+1} / ${items.length}`;
   S.forEach(([k])=>{$('e-'+k).value=it.adj[k];$('e-'+k+'o').textContent=fv(it.adj[k])});
   $('rot').value=it.rot;$('roto').textContent=(+it.rot).toFixed(1)+'°';
   $('bcrop').textContent=cropOn?'完成裁切':'開始裁切';$('bcrop').classList.toggle('pri',cropOn);
@@ -468,22 +493,26 @@ function loadVid(f){return new Promise((ok,no)=>{
   };
   el.src=URL.createObjectURL(f);setTimeout(no,20000);
 })}
+function clearSample(){const keep=groups.filter(g=>!items.some(i=>i.g===g)&&/^櫃位 \d+$/.test(g)&&!SG.includes(g));items=[];undo=[];groups=keep;sample=false;$('smp').hidden=true}
+const isVid=f=>f.type.startsWith('video')||/\.(mov|mp4|m4v)$/i.test(f.name);
 async function addFiles(fs){
-  fs=[...fs].filter(f=>/^(image|video)\//.test(f.type)||/\.(heic|mov|mp4|m4v)$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  fs=fs.filter(({f})=>/^(image|video)\//.test(f.type)||/\.(heic|mov|mp4|m4v)$/i.test(f.name)).sort((a,b)=>a.g.localeCompare(b.g,undefined,{numeric:true})||a.f.name.localeCompare(b.f.name,undefined,{numeric:true}));
   if(!fs.length){toast('沒有找到照片或影片');return}
-  if(sample){items=[];undo=[];sample=false;$('smp').hidden=true}
+  if(sample)clearSample();
   let bad=0;
-  for(const [i,f] of fs.entries()){
+  for(const [i,{f,g}] of fs.entries()){
     toast(`讀取中… ${i+1} / ${fs.length}`,60000);
-    try{items.push(await((f.type.startsWith('video')||/\.(mov|mp4|m4v)$/i.test(f.name))?loadVid(f):loadImg(f)))}catch(_){bad++}
+    try{const it=await(isVid(f)?loadVid(f):loadImg(f));it.g=g;items.push(it)}catch(_){bad++}
   }
   drawGrid();syncPanel();
   toast(bad?`加入 ${fs.length-bad} 個；有 ${bad} 個這個預覽打不開（例如 iPhone 的 HEIC 檔，正式版會處理）`:`加入 ${fs.length} 個檔案`,5000);
 }
-$('f1').onchange=e=>{addFiles(e.target.files);e.target.value=''};
-$('f2').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+const dirOf=p=>{const a=p.split('/').filter(Boolean);return a.length>1?a[a.length-2]:null};
+const loose=()=>groups.find(g=>!items.some(i=>i.g===g))||'未分櫃';
+$('f1').onchange=e=>{const g=loose();addFiles([...e.target.files].map(f=>({f,g})));e.target.value=''};
+$('f2').onchange=e=>{addFiles([...e.target.files].map(f=>({f,g:dirOf(f.webkitRelativePath||'')||'未分櫃'})));e.target.value=''};
 function walk(en,out){return new Promise(r=>{
-  if(en.isFile)en.file(f=>{out.push(f);r()},()=>r());
+  if(en.isFile)en.file(f=>{out.push({f,g:dirOf(en.fullPath)||'未分櫃'});r()},()=>r());
   else{const rd=en.createReader(),all=[];const next=()=>rd.readEntries(async es=>{if(!es.length){await Promise.all(all.map(x=>walk(x,out)));r()}else{all.push(...es);next()}},()=>r());next()}
 })}
 addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('dragging')});
@@ -491,14 +520,15 @@ addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.rem
 addEventListener('drop',async e=>{
   e.preventDefault();document.body.classList.remove('dragging');
   const ens=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
-  if(!ens.length){addFiles(e.dataTransfer.files);return}
+  if(!ens.length){const g=loose();addFiles([...e.dataTransfer.files].map(f=>({f,g})));return}
   const out=[];await Promise.all(ens.map(en=>walk(en,out)));addFiles(out);
 });
 
 /* 存檔（預覽版只說明） */
 $('bsave').onclick=()=>{
   const im=items.filter(i=>i.type=='img'),vd=items.filter(i=>i.type=='vid'),ed=items.filter(edited).length;
-  $('dlgl').innerHTML=[`照片 ${im.length} 張：用原始尺寸、原畫質輸出`,vd.length?`影片 ${vd.length} 支：保留的段落接成一支、${vd.every(v=>v.mute)?'拿掉聲音':'聲音照你的設定'}`:'',`有調整過的 ${ed} 個，沒動的照原樣複製`,'一次存回手機相簿（電腦上則存進「已修好」資料夾），原檔不會被改到'].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('');
+  const per=groups.filter(g=>items.some(i=>i.g===g)).map(g=>`「已修好／${g}」${items.filter(i=>i.g===g).length} 個`);
+  $('dlgl').innerHTML=[`共 ${groups.length} 個櫃位，一次全部存，每櫃各一個資料夾：${per.join('、')}`,`照片 ${im.length} 張：用原始尺寸、原畫質輸出`,vd.length?`影片 ${vd.length} 支：保留的段落接成一支、${vd.every(v=>v.mute)?'拿掉聲音':'聲音照你的設定'}`:'',`有調整過的 ${ed} 個，沒動的照原樣複製`,'一次存回手機相簿（電腦上則存進「已修好」資料夾），原檔不會被改到'].filter(Boolean).map(s=>`<li>${esc(s)}</li>`).join('');
   $('dlg').hidden=false;$('dlgok').focus();
 };
 $('dlgok').onclick=()=>$('dlg').hidden=true;
@@ -512,13 +542,14 @@ addEventListener('keydown',e=>{
 });
 
 /* 開場範例 */
-['IMG_4821.JPG','IMG_4822.JPG','IMG_4825.JPG','IMG_4826.JPG','IMG_4830.JPG'].forEach((n,v)=>items.push(mk({name:n,type:'img',base:mkBase((x,w,h)=>scene(x,w,h,v,0),1600,1200)})));
-const sv=mk({name:'IMG_4833.MOV',type:'vid',proc:true,v:5,dur:18});
+const SG=['櫃位 1','櫃位 2','櫃位 3'];
+[['IMG_4821.JPG',0],['IMG_4822.JPG',0],['IMG_4825.JPG',1],['IMG_4826.JPG',1],['IMG_4830.JPG',2]].forEach(([n,gi],v)=>items.push(mk({name:n,g:SG[gi],type:'img',base:mkBase((x,w,h)=>scene(x,w,h,v,0),1600,1200)})));
+const sv=mk({name:'IMG_4833.MOV',g:SG[1],type:'vid',proc:true,v:5,dur:18});
 sv.segs=[{a:0,b:5.2,keep:true},{a:5.2,b:11,keep:false},{a:11,b:18,keep:true}];
-items.push(sv);
+items.splice(4,0,sv);
 items[0].rot=3.5;items[1].rot=-2;items[1].crop={x:.03,y:.04,w:.8,h:.92};
 auto(items[0]);auto(items[1]);auto(sv);
-items[2].sel=items[3].sel=items[4].sel=true;
+items[2].sel=items[3].sel=true;
 drawGrid();syncPanel();
 }
 </script>
