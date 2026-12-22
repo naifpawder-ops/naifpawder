@@ -169,7 +169,7 @@ body.dragging::after{content:"放開就加入";position:fixed;inset:12px;border:
 <main>
   <section id="gw">
     <p class="hint" id="bighint">直接在照片上調：兩指轉動＝拉水平、兩指開合＝放大、拖白框的角或邊＝自由裁切；點一下照片＝勾選，一指滑動＝捲動頁面。電腦：拖曳移動、觸控板捏合（或 Ctrl＋滾輪）縮放、Shift＋滾輪轉動。</p>
-    <p class="hint" id="smp">下面是畫出來的範例圖。把 10 個櫃位的資料夾一次拖進這頁（每個資料夾自動變成一櫃），或按「新增櫃位」再從手機相簿挑照片。</p>
+    <p class="hint" id="smp" hidden></p>
     <div class="bar">
       <button id="ball">全選</button>
       <button id="bnone">取消選取</button>
@@ -402,6 +402,7 @@ function drawGrid(){
     return `<section class="grp" data-g="${gi}"><div class="gh"><input value="${esc(g)}" data-g="${gi}" aria-label="櫃位名稱"><span class="n" data-gs="${gi}">${ks.length} 個檔案${gSum(g)}</span><span class="sp"></span>${gVids(g).length?`<button data-act="pv" data-g="${gi}">▶ 看接好的影片</button>`:''}<button data-act="selg" data-g="${gi}">選這櫃</button><button data-act="addg" data-g="${gi}">＋ 加照片</button></div>`+
       (ks.length?`<div class="cards">${ks.map(k=>{const it=items[k];return `<div class="card${it.sel?' on':''}" data-k="${k}"><div class="stg"><canvas></canvas><div class="fr hd"><i data-c="0"></i><i data-c="1"></i><i data-c="2"></i><i data-c="3"></i><i data-c="4"></i><i data-c="5"></i><i data-c="6"></i><i data-c="7"></i></div></div><div class="rrow"><span>角度</span><input type="range" class="rotr" min="-20" max="20" step="0.1" value="${it.rot}" aria-label="${esc(it.name)} 旋轉角度"><output>${(+it.rot).toFixed(1)}°</output><button data-act="rot0">歸零</button></div>${it.type=='vid'?`<div class="mtl" data-k="${k}"></div>`:''}<button class="opn">${it.type=='vid'?'剪片':'放大'}</button><button class="chk" aria-label="選取 ${esc(it.name)}">✓</button><div class="meta">${meta(it)}</div></div>`}).join('')}</div>`:`<div class="empty">還沒有照片，按「＋ 加照片」從相簿或資料夾挑</div>`)+`</section>`;
   }).join('');
+  if(!groups.length)$('grid').innerHTML='<div class="empty" style="padding:48px 20px;line-height:1.8"><b style="font-size:18px;color:var(--ink)">還沒有照片</b><br>電腦：把 10 個櫃位的資料夾一次拖進這頁，一個資料夾＝一櫃<br>手機：按上面「＋ 新增櫃位」，再按「＋ 加照片」從相簿挑</div>';
   $('grid').classList.toggle('big',big);$('bighint').hidden=!big;$('bview').textContent=big?'小圖總覽':'大圖直接調';
   io.disconnect();CS.clear();
   if(big)$('grid').querySelectorAll('.card').forEach(card=>{const k=+card.dataset.k;CS.set(k,{c:card.querySelector('canvas'),box:card.querySelector('.stg'),fr:card.querySelector('.fr'),L:{},m:22,vis:false});io.observe(card)});
@@ -949,16 +950,8 @@ addEventListener('keydown',e=>{
   else if(e.key==' '&&items[cur].type=='vid'){e.preventDefault();play?stopPlay():startPlay()}
 });
 
-/* 開場範例 */
-const SG=['櫃位 1','櫃位 2','櫃位 3'];
-[['IMG_4821.JPG',0],['IMG_4822.JPG',0],['IMG_4825.JPG',1],['IMG_4826.JPG',1],['IMG_4830.JPG',2]].forEach(([n,gi],v)=>items.push(mk({name:n,g:SG[gi],type:'img',base:mkBase((x,w,h)=>scene(x,w,h,v,0),1600,1200)})));
-const sv=mk({name:'IMG_4833.MOV',g:SG[1],type:'vid',proc:true,v:5,dur:18,hd:1.2});
-const sv2=mk({name:'IMG_4834.MOV',g:SG[1],type:'vid',proc:true,v:5,dur:21,off:-3,tl:17.5});sv2.segs=[{a:0,b:21,keep:true}];
-const sv3=mk({name:'IMG_4836.MOV',g:SG[1],type:'vid',proc:true,v:5,dur:19,off:6});sv3.segs=[{a:0,b:19,keep:true}];
-sv.segs=[{a:0,b:5.2,keep:true},{a:5.2,b:11,keep:false},{a:11,b:18,keep:true}];
-items.splice(4,0,sv,sv2,sv3);
-items[0].rot=3.5;items[1].rot=-2;items[1].crop={x:.03,y:.04,w:.8,h:.92};
-items[4].style=1;
+/* 開場：空白，等加入照片 */
+const SG=[];sample=false;
 
 drawGrid();syncPanel();
 }
