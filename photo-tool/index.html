@@ -285,10 +285,10 @@ let big=true,groups=[],tgtG=null,items=[],cur=-1,undo=[],redo=[],clip=null,orig=
 const slHTML=p=>S.map(([k,l,a,b])=>`<div class="sl"><label for="${p}${k}">${l}</label><output id="${p}${k}o">0</output><input type="range" id="${p}${k}" data-k="${k}" min="${a}" max="${b}" value="0"></div>`).join('');
 $('psl').innerHTML=slHTML('p-');$('esl').innerHTML=slHTML('e-');
 
-const PD=[{name:'明亮乾淨',a:{exp:10,sh:30,con:10,temp:0,tint:0,sat:8}},{name:'柔和溫暖',a:{exp:6,sh:35,con:-6,temp:14,tint:4,sat:-6}}];
+const PD=[{name:'明亮乾淨',a:{exp:0,sh:18,con:8,temp:0,tint:0,sat:6}},{name:'柔和溫暖',a:{exp:-3,sh:20,con:-4,temp:12,tint:4,sat:-6}}];
 let P=JSON.parse(JSON.stringify(PD)),editP=0;
-try{const sv=JSON.parse(localStorage.getItem('hj-photo-presets'));if(Array.isArray(sv)&&sv.length==2)P=sv}catch(_){}
-const saveP=()=>{try{localStorage.setItem('hj-photo-presets',JSON.stringify(P))}catch(_){}};
+try{const sv=JSON.parse(localStorage.getItem('hj-photo-presets2'));if(Array.isArray(sv)&&sv.length==2)P=sv}catch(_){}
+const saveP=()=>{try{localStorage.setItem('hj-photo-presets2',JSON.stringify(P))}catch(_){}};
 const stName=i=>i<0?'原色':P[i].name;
 let GA={},GO=new Set(),gSnapT=0;
 function eff(it){
@@ -368,7 +368,7 @@ function applyAdj(x,w,h,a){
   for(let i=0;i<400;i++){
     let c=i/255*e;
     const u=Math.min(c,1);c+=s*1.1*u*(1-u)*(1-u);
-    if(c>.8)c=.8+.2*(1-Math.exp(-(c-.8)/.2));
+    if(c>.7)c=.7+.3*(1-Math.exp(-(c-.7)/.3));
     c=(c-.5)*k+.5;L[i]=c*255;
   }
   for(let i=0;i<p.length;i+=4){
@@ -391,7 +391,9 @@ function auto(it){
   const r2=R*(1+.22*t/100),b2=B*(1-.22*t/100),A=(r2+b2)/2;
   const m=cl((G-A)/(.15*G+.07*A)*80,-60,60);
   lum.sort((a,b)=>a-b);const med=Math.max(10,lum[lum.length>>1]);
-  const ex=cl(Math.log2(150/med)/1.2*100*.8,-60,70);
+  let ex=cl(Math.log2(125/med)/1.2*100*.6,-60,40);
+  // never push the brightest parts (top 2%) past near-white
+  const hi=Math.max(1,lum[Math.floor(lum.length*.98)]);if(ex>0)ex=Math.max(0,Math.min(ex,Math.log2(230/hi)/1.2*100));
   it.auto={exp:Math.round(ex),temp:Math.round(t),tint:Math.round(m)};
 }
 
@@ -883,7 +885,7 @@ async function exportPhoto(it){
   return new File([blob],`${safe(it.g)}_${it.name.replace(/\.[^.]+$/,'')}.jpg`,{type:'image/jpeg'});
 }
 const FS=`precision highp float;uniform sampler2D tex;uniform vec2 O,S;uniform vec4 place,crop;uniform float th,z,e,sh,k,sa,on,shp;uniform vec3 wb;
-float tone(float c){c*=e;float u=min(c,1.);c+=sh*1.1*u*(1.-u)*(1.-u);if(c>.8)c=.8+.2*(1.-exp(-(c-.8)/.2));return clamp((c-.5)*k+.5,0.,1.);}
+float tone(float c){c*=e;float u=min(c,1.);c+=sh*1.1*u*(1.-u)*(1.-u);if(c>.7)c=.7+.3*(1.-exp(-(c-.7)/.3));return clamp((c-.5)*k+.5,0.,1.);}
 void main(){vec2 p=vec2(gl_FragCoord.x,O.y-gl_FragCoord.y),q=(p-place.xy)/place.zw;
 if(q.x<0.||q.y<0.||q.x>1.||q.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
 vec2 d=((crop.xy+q*crop.zw)*S-S*.5)/z;float c=cos(th),s=sin(th);vec2 uv=(vec2(d.x*c+d.y*s,-d.x*s+d.y*c)+S*.5)/S;
