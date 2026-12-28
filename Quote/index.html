@@ -130,6 +130,7 @@
       preorderStart: '2026-12-28',
       start: '2027-01-03',
       end: '2027-01-06',
+      endTime: '13:00',
       label: '1/3–1/6',
       // 連線倍率：NT$2,500 以下 → NT$6,000 以上（真的高價）
       preCurve: [[2500, 0.238], [3800, 0.2376], [6000, 0.235]],      // 預購價
@@ -192,7 +193,7 @@
     var nt = jpy * CONFIG.rate, m = NR[kind], mh = kind === 'dai' ? NR.daiHigh : NR.high;
     var base = nt > NR.highNT ? Math.max(jpy * mh, NR.highNT / CONFIG.rate * m) : jpy * m;
     var add = NR.lowAdd * Math.min(1, Math.max(0, (NR.lowAddZero - nt) / (NR.lowAddZero - NR.lowAddFull)));
-    return roundUp10(base + add + (kind === 'dai' && isCoat ? CONFIG.coatExtra : 0));
+    return roundUp10(base + add + (isCoat ? CONFIG.coatExtra : 0));   // 12/28:外套代訂、預購、連線都 +130
   }
   function daidingPrice(jpy, isCoat, site, noBump) {
     if (!jpy) return 0;
@@ -228,19 +229,20 @@
   }
   function flightStage() {
     var f = CONFIG.flight, today = todayStr();
-    if (today >= f.start && today <= f.end) return 'live';
+    var hm = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(11, 16);
+    if (today >= f.start && today <= f.end) return today === f.end && f.endTime && hm >= f.endTime ? '' : 'live';   // 最後一天 13:00 起變回代訂(跟機器人、型錄一樣)
     if (today >= f.preorderStart && today < f.start) return 'pre';
     return '';
   }
   // 連線價：日幣 × 倍率 ＋ 低價加 $200（平滑減少），且每件至少賺 $500，
   // 但正式價至少比基本代訂價便宜 $50、預購價便宜 $70。stage = 'pre' 預購價、'live' 正式價。
-  function lianxianPrice(jpy, baseDai, site, stage) {
+  function lianxianPrice(jpy, baseDai, site, stage, isCoat) {
     var f = CONFIG.flight, nt = jpy * CONFIG.rate, noRef = site && site.noRefund;
-    if (noRef) return noRefundPrice(jpy, stage === 'pre' ? 'pre' : 'live');
+    if (noRef) return noRefundPrice(jpy, stage === 'pre' ? 'pre' : 'live', isCoat);
     var m = stage === 'pre' ? interp(nt, f.preCurve) : interp(nt, f.liveCurve);
     var add = jpy <= f.lowAddMaxJpy ? f.lowAdd : 0;
     var floor = jpy <= f.floorMaxJpy ? nt * (1 - f.refundShare) + f.minProfit : 0;
-    return Math.min(roundUp10(Math.max(jpy * m + add, floor)), baseDai - (stage === 'pre' ? f.preSave : f.liveSave));
+    return Math.min(roundUp10(Math.max(jpy * m + add, floor) + (isCoat ? CONFIG.coatExtra : 0)), baseDai - (stage === 'pre' ? f.preSave : f.liveSave));
   }
 
 
@@ -310,7 +312,7 @@
       html += '<div class="ship-note">🎁 ' + site.name + ' 多件優惠：2 件折 ' + money(md[2]) + '、3 件折 ' + money(md[3]) + '、4 件以上折 ' + money(md[4]) + '</div>';
     }
     if (canLian) {
-      var lian = lianxianPrice(jpy, daidingPrice(jpy, coatToggle.checked, site, true), site, stage);
+      var lian = lianxianPrice(jpy, daidingPrice(jpy, coatToggle.checked, site, true), site, stage, coatToggle.checked);
       html += '<div class="result-card lianxian"><div class="tag">' + (stage === 'pre' ? '親飛預購價' : '親飛連線價') +
         '<span class="badge">省 ' + money(dai - lian) + '</span></div><div class="amount">' + money(lian) + '</div><div class="sub">闆娘在日本現場買，不另收日本運費</div></div>';
     } else if (!stage && !site.noLian) {
@@ -332,7 +334,7 @@
     if (!isShoe && jpy) {
       var stage = flightStage(), dai = daidingPrice(jpy, coat, site);
       if (state.kind === 'lian' && stage && !site.noLian) {
-        lines.push('報價：連線 ' + money(lianxianPrice(jpy, daidingPrice(jpy, coat, site, true), site, stage)) + (stage === 'pre' ? '（預購）' : ''));
+        lines.push('報價：連線 ' + money(lianxianPrice(jpy, daidingPrice(jpy, coat, site, true), site, stage, coat)) + (stage === 'pre' ? '（預購）' : ''));
       } else {
         var s1 = shipFee(site, dai, 1, 1);
         lines.push('報價：代訂 ' + money(dai) + (s1 ? '＋日本運費 ' + money(s1) : ''));
